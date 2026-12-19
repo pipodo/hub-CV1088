@@ -35,6 +35,7 @@ label.ck{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15p
 .acts .btn.p{grid-column:1/-1;min-height:60px;font-size:19px}
 @media(max-width:560px){.acts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .banner{margin:0 0 12px;padding:10px 14px;border-radius:8px;border:1.5px solid var(--red);color:var(--red)}
+#lec{grid-column:1/-1}
 .find{display:flex;gap:8px;padding-bottom:16px}
 .find input{flex:1;min-height:52px;font-size:18px}
 /* estaciones */
@@ -127,18 +128,17 @@ label.ck{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15p
 <section class="wrap">
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="acts">
-    <button class="btn p" id="bookBtn">Leer libro con la cámara</button>
+    <button class="btn p" id="bookBtn">Fotografiar libro de entregas</button>
+    <button class="btn" id="lec" hidden></button>
     <button class="btn" id="newBtn">Nuevo pedido</button>
-    <button class="btn" id="labelBtn">Leer etiqueta</button>
+    <button class="btn" id="codeBtn">Escanear código</button>
     <button class="btn" id="loteBtn">Despachar lote</button>
     <button class="btn" id="arqBtn">Arqueo</button>
   </div>
   <div class="find">
     <input id="q" type="search" placeholder="Buscar o pistolear N°, nombre, RUT" autocomplete="off" aria-label="Buscar pedido">
-    <button class="btn" id="codeBtn">Escanear</button>
   </div>
   <input type="file" id="fBook" accept="image/*" capture="environment" hidden aria-label="Foto del libro">
-  <input type="file" id="fLabel" accept="image/*" capture="environment" hidden aria-label="Foto de la etiqueta">
 </section>
 <section class="shelf" aria-label="Estaciones"><div class="wrap"><div class="sts" id="sts"></div><p class="keyl">Cada caja es un pedido. En rojo, los que tienen alerta. Toca una estación para ver su contenido.</p></div></section>
 <main class="wrap">
@@ -160,7 +160,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const H=36e5,DAY=864e5,now=()=>Date.now(),SZ=['Mesón','Refrigerador'];
 const EST={hub:'En el hub',ruta:'En ruta',entregado:'Entregado',devuelto:'Devuelto al origen'};
 const LS={g(k){try{return JSON.parse(localStorage.getItem('hub1088_'+k))}catch(e){return null}},s(k,v){try{localStorage.setItem('hub1088_'+k,JSON.stringify(v))}catch(e){}}};
-let url=API_URL||LS.g('api')||'',user=LS.g('sesion'),P=new Map(),A={couriers:[],columnas:'',firma:'',alertas:{despacho:24,ruta:24,retiro:72,devolver:168}},rev=0,ia=false,resp=0,loaded=false;
+let url=API_URL||LS.g('api')||'',user=LS.g('sesion'),P=new Map(),A={couriers:[],columnas:'',firma:'',alertas:{despacho:24,ruta:24,retiro:72,devolver:168}},rev=0,LC=[],resp=0,loaded=false;
 let filt='hub',slot='',q='',shown=60,mode=null,cur=null,sub=0,armed='',busy=false,rv=null,est='Mesón',tmp=null,job=0,cam=null,camGen=0,extra=null;
 
 const activo=p=>p.estado==='hub'||p.estado==='ruta',items=()=>[...P.values()];
@@ -190,11 +190,11 @@ async function api(fn,...args){
  let j;try{j=await r.json()}catch(e){throw new Error('Google no respondió bien. Intenta de nuevo.')}
  if(j.error){if(/^SESION/.test(j.error)){user=null;LS.s('sesion',null);openLogin();throw new Error('Tu sesión terminó. Ingresa de nuevo.')}throw new Error(j.error)}return j.data;
 }
-function aplicar(r){(r.pedidos||[]).forEach(p=>P.set(p.id,p));if(r.borrado)P.delete(r.borrado);if(r.ajustes)A=r.ajustes;draw()}
+function aplicar(r){(r.pedidos||[]).forEach(p=>P.set(p.id,p));if(r.borrado)P.delete(r.borrado);if(r.ajustes)A=r.ajustes;if(r.lecturas)LC=r.lecturas;draw()}
 let sinc=false;
 async function sync(force){
  if(!user||sinc||(busy&&!force))return;sinc=true;
- try{const r=await api('datos',force?0:rev);if(!r.igual){P=new Map(r.pedidos.map(p=>[p.id,p]));A=r.ajustes;ia=r.ia;resp=r.respaldo;rev=r.rev}loaded=true;banner('');draw()}
+ try{const r=await api('datos',force?0:rev);if(!r.igual){P=new Map(r.pedidos.map(p=>[p.id,p]));A=r.ajustes;LC=r.lecturas;resp=r.respaldo;rev=r.rev}loaded=true;banner('');draw()}
  catch(e){if(user){banner(e.message+(loaded?' Lo que ves puede estar desactualizado.':''));draw()}}finally{sinc=false}
 }
 async function hacer(f,msg){if(busy)return null;busy=true;const b=$$('#sheet .btn');b.forEach(x=>{x.dataset.d=x.disabled?'1':'';x.disabled=true});
@@ -218,13 +218,13 @@ function card(p){const a=alerta(p);return`<button class="card${a?' al':''}" data
 function drawList(){const L=visible();
  $('#chips').innerHTML=[['hub','En el hub'],['alerta','Con alerta'],['ruta','En ruta'],['entregado','Entregados'],['devuelto','Devueltos']].map(([k,n])=>`<button class="chip${!slot&&!q.trim()&&filt===k?' on':''}" data-f="${k}">${n}</button>`).join('');
  const bh=q.trim().length>2&&!extra?'<button class="btn more" id="allBtn">Buscar en todo el historial</button>':'';
- $('#list').innerHTML=!loaded?'<p class="empty">Cargando pedidos…</p>':!L.length?`<p class="empty">${P.size||q.trim()?'No hay pedidos en esta vista.':'Todavía no hay pedidos. Toca “Leer libro con la cámara” para cargar una página, o “Nuevo pedido” para ingresar uno.'}</p>${bh}`:L.slice(0,shown).map(card).join('')+(L.length>shown?`<button class="btn more" id="moreBtn">Ver más (${L.length-shown})</button>`:'')+bh}
+ $('#list').innerHTML=!loaded?'<p class="empty">Cargando pedidos…</p>':!L.length?`<p class="empty">${P.size||q.trim()?'No hay pedidos en esta vista.':'Todavía no hay pedidos. Toca “Nuevo pedido” o “Escanear código” para ingresar lo que está por entregar. Lo que se anote en el libro se descuenta de aquí.'}</p>${bh}`:L.slice(0,shown).map(card).join('')+(L.length>shown?`<button class="btn more" id="moreBtn">Ver más (${L.length-shown})</button>`:'')+bh}
 function drawKpi(){const t0=new Date();t0.setHours(0,0,0,0);const D=[];for(let i=6;i>=0;i--){const d=new Date(t0);d.setDate(d.getDate()-i);D.push(ymd(d))}
  const I=items(),ent=I.filter(p=>p.estado==='entregado'&&D.includes(ymd(p.entregadoEn))),T=ent.filter(p=>!p.sinTiempo).map(p=>p.entregadoEn-p.creado).filter(x=>x>=0).sort((a,b)=>a-b),med=T.length?T[Math.floor((T.length-1)/2)]:null;
  $('#kg').innerHTML=[[ent.length,'pedidos entregados'],[med===null?'—':dur(med),'tiempo mediano en el hub'],[ent.length?Math.round(ent.filter(p=>!p.intentos).length/ent.length*100)+'%':'—','entregados al primer intento'],[I.filter(p=>p.estado==='devuelto'&&D.includes(ymd(p.estadoEn))).length,'devueltos al origen']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
  const R=D.map(d=>[d,I.filter(p=>ymd(p.creado)===d).length,ent.filter(p=>ymd(p.entregadoEn)===d).length]),mx=Math.max(1,...R.flatMap(r=>[r[1],r[2]]));
  $('#days').innerHTML=R.map(([d,r,e])=>`<div class="day"><span>${esc(new Date(d+'T12:00').toLocaleDateString('es-CL',{weekday:'short',day:'numeric'}))}</span><p><em><i style="width:${r/mx*70}%"></i>${r} recibidos</em><em class="e"><i style="width:${e/mx*70}%"></i>${e} entregados</em></p></div>`).join('')}
-function draw(){drawSt();drawList();drawKpi();if(mode==='detail'&&!extra){const p=P.get(cur);if(!p)close();else if(p.ultimaEn!==sub&&!$('#sheet').contains(document.activeElement?.closest?.('input,select')))openDetail(cur)}}
+function draw(){drawLec();drawSt();drawList();drawKpi();if(mode==='detail'&&!extra){const p=P.get(cur);if(!p)close();else if(p.ultimaEn!==sub&&!$('#sheet').contains(document.activeElement?.closest?.('input,select')))openDetail(cur)}}
 
 /* ---------- hojas ---------- */
 const head=(t,s,nx)=>`<div class="sh"><div><h2>${t}</h2>${s?`<p>${s}</p>`:''}</div>${nx?'':'<button type="button" class="x" data-a="close" aria-label="Cerrar">×</button>'}</div>`;
@@ -300,57 +300,52 @@ async function scan(cb,t){await stopCam();const g=camGen;sheet('scan',head(t||'E
  catch(e){if($('#cErr'))$('#cErr').textContent='No pude abrir la cámara. En Chrome, toca el candado junto a la dirección y permite la cámara.'}}
 function codigo(x){const p=items().find(y=>norm(y.numero)===norm(x));if(p)return openDetail(p.id);openForm(null,{numero:x.slice(0,60),tipo:'retiro',bultos:1,receta:'No'});toast('No está registrado: complétalo para ingresarlo')}
 
-/* ---------- lectura con IA ---------- */
-async function partir(file,m){const bm=await createImageBitmap(file);
- const cut=(y,h,mx)=>{const k=Math.min(1,mx/Math.max(bm.width,h)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(bm,0,y,bm.width,h,0,0,c.width,c.height);const s=c.toDataURL('image/jpeg',.86).split(',')[1];c.width=c.height=0;return s};
- if(m==='etiqueta')return[[cut(0,bm.height,2400)]];
- const n=Math.min(4,Math.max(2,Math.round(bm.height/bm.width*2.2))),h=bm.height/n,ov=h*.14,ctx=cut(0,bm.height,1300),R=[];
- for(let i=0;i<n;i++){const y=Math.max(0,i*h-ov),b=Math.min(bm.height,(i+1)*h+ov);R.push([ctx,cut(y,b-y,2500)])}bm.close?.();return R}
-async function leer(file,m){if(!file)return;if(!ia)return toast('Falta la clave de IA en Apps Script (ANTHROPIC_API_KEY)');
- const my=++job,vivo=()=>my===job&&mode==='wait';sheet('wait',head(m==='libro'?'Leyendo la página':'Leyendo la etiqueta','Suele tardar entre 20 segundos y 2 minutos.')+'<div class="prog"><i></i></div><p class="note" id="wT" style="margin:12px 0">Preparando la foto…</p><button class="btn" data-a="close">Cancelar</button>');
- const malo=t=>sheet('msg',head('No se pudo leer la foto',esc(t))+`<button class="btn p" data-again="${m}">Tomar otra foto</button>`);
- let T;try{T=await partir(file,m)}catch(e){if(vivo())malo('No pude abrir esa foto. Toma otra.');return}if(!vivo())return;
- let ok=0;const txt=()=>{if(vivo()&&$('#wT'))$('#wT').textContent=T.length>1?`La IA está descifrando la letra: ${ok} de ${T.length} partes listas`:'La IA está leyendo la etiqueta…'};txt();
- const uno=async(im,i)=>{const go=()=>api('leer',{imagenes:im,modo:m,parte:i+1,partes:T.length});let r;try{r=await go()}catch(e){if(!vivo()||/clave|saldo|sesión/i.test(e.message))throw e;await new Promise(z=>setTimeout(z,3000));r=await go()}ok++;txt();return r};
- const R=await Promise.allSettled(T.map(uno));if(!vivo())return;
- const F=[],mal=[];R.forEach((r,i)=>{if(r.status==='rejected')return mal.push(i+1);const pr=F.slice(-5);(r.value||[]).slice(0,60).map(fila).filter(f=>f.numero||f.cliente||f.rut).forEach(f=>{const g=pr.find(x=>igual(x,f));if(!g)return F.push(f);if(norm(g.numero)!==norm(f.numero)&&!g.dudas.includes('numero'))g.dudas.push('numero')})});
- if(mal.length===T.length)return malo(R[0].reason?.message||'Intenta de nuevo.');
- if(!F.length)return malo('No encontré pedidos. Prueba con más luz, la página plana y completa, sin sombras.');
- if(m==='etiqueta'){const f=F[0],ex=f.numero&&items().find(p=>norm(p.numero)===norm(f.numero));close();if(ex){openDetail(ex.id);return toast('Ya está registrado')}const d=[...f.dudas];if(f.rut&&!rutOk(f.rut))d.push('rut');return openForm(null,{...f,receta:'No',tipo:f.tipo||'despacho'},d,'etiqueta')}
- rv={url:URL.createObjectURL(file),z:1,rows:F,mal,n:T.length};F.forEach(f=>f.acc=accDef(f));openRev()}
+/* ---------- libro: foto → Claude → revisión ---------- */
+async function achicar(file){const bm=await createImageBitmap(file),k=Math.min(1,3000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close?.();return c.toDataURL('image/jpeg',.85).split(',')[1]}
+async function subir(file){if(!file||busy)return;sheet('wait',head('Guardando la foto','No cierres la app hasta que termine.',1)+'<div class="prog"><i></i></div>');
+ let b;try{b=await achicar(file)}catch(e){sheet('msg',head('No pude abrir esa foto','Toma otra.')+'<button class="btn p" data-again>Tomar otra foto</button>');return}
+ const r=await hacer(()=>api('subirFoto',b));
+ sheet('msg',r?head('Foto enviada','Claude la leerá en su próxima revisión. Las entregas que calcen con un pedido pendiente se descuentan solas. Si algo no calza, aparecerá en la pantalla principal para que lo revises.')+'<div class="row"><button class="btn p" data-again>Fotografiar otra página</button><button class="btn" data-a="close">Listo</button></div>':head('No se pudo guardar la foto','Revisa el internet e intenta de nuevo.')+'<button class="btn p" data-again>Tomar la foto de nuevo</button>')}
+function drawLec(){const l=LC.filter(x=>x.estado==='lista').length,w=LC.length-l,e=$('#lec');e.hidden=!LC.length;e.className='btn'+(l?' p':'');e.textContent=l?`Revisar ${l} página${l>1?'s':''} del libro`:`${w} página${w>1?'s':''} del libro esperando lectura`}
+function openLec(){sheet('lec',head('Páginas del libro','Las entregas que calzan se descuentan solas. Aquí queda lo que debes revisar.')+(LC.length?LC.map(x=>`<div class="li"><div><b>${esc(fdt(x.t))}</b><br><span class="sub">${esc(x.por)} · ${x.estado==='lista'?(x.auto?x.auto+' descontados, falta revisar el resto':'lista para revisar'):'esperando lectura'}</span></div>${x.estado==='lista'?`<button class="btn p" data-rev="${esc(x.id)}">Revisar</button>`:''}<button class="btn r" data-desc="${esc(x.id)}">Descartar</button></div>`).join(''):'<p class="note">No hay páginas pendientes.</p>'))}
+async function abrirLec(id){if(busy)return;busy=true;const my=++job;sheet('wait',head('Abriendo la lectura','')+'<div class="prog"><i></i></div>');
+ try{const r=await api('lectura',id);busy=false;if(my!==job||mode!=='wait')return;const F=r.filas.filter(x=>x&&typeof x==='object').map(fila).filter(f=>f.numero||f.cliente||f.rut);
+  const b=Uint8Array.from(atob(r.foto),c=>c.charCodeAt(0));rv={id,nota:r.nota,auto:r.auto,url:URL.createObjectURL(new Blob([b],{type:'image/jpeg'})),z:1,rows:F};F.forEach(f=>f.acc=accDef(f));openRev()}
+ catch(e){busy=false;if(my===job&&mode==='wait'){close();toast(e.message)}}}
+async function cerrarLec(id,d,m){const r=await hacer(()=>api('cerrarLectura',id,d),m);if(r){LC=r.lecturas;drawLec()}return r}
 const str=v=>v==null?'':String(v).trim().slice(0,200);
 const mismo=(f,p)=>(rutC(f.rut).length>6&&rutC(f.rut)===rutC(p.rut))||!!f.cliente&&f.cliente.toLowerCase().split(/\s+/).some(w=>w.length>3&&(p.cliente||'').toLowerCase().split(/\s+/).includes(w));
 const igual=(a,b)=>{const x=norm(a.numero),y=norm(b.numero);return x&&x===y||(mismo(a,b)&&(!x||!y||dif1(x,y)))};
 function fila(x){const f={};['numero','cliente','rut','telefono','fecha','hora','courier','recibe','obs'].forEach(k=>f[k]=str(x[k]));f.recibeRut=str(x.recibe_rut);f.bultos=parseInt(x.bultos)||1;f.tipo=x.tipo==='despacho'?'despacho':x.tipo==='retiro'?'retiro':'';f.estacion=x.estacion==='Refrigerador'?'Refrigerador':'Mesón';f.firma=['si','no'].includes(x.firma)?x.firma:'dudosa';f.dudas=Array.isArray(x.dudas)?x.dudas.map(d=>str(d)==='recibe_rut'?'recibeRut':str(d)):[];f.ok=false;return f}
 const exist=f=>norm(f.numero)&&items().find(p=>norm(p.numero)===norm(f.numero));
-const parec=f=>{const n=norm(f.numero);return n&&!exist(f)&&items().find(p=>activo(p)&&dif1(norm(p.numero),n)&&(f.dudas.includes('numero')||mismo(f,p)))};
-function accDef(f){const e=exist(f);if(e)return f.firma==='si'&&activo(e)?'entregar':'omitir';return f.firma==='si'?'nuevoEnt':'nuevo'}
+const parec=f=>{const n=norm(f.numero);if(exist(f))return;const L=items().filter(activo);return(n&&L.find(p=>dif1(norm(p.numero),n)&&(f.dudas.includes('numero')||mismo(f,p))))||(rutC(f.rut).length>6&&L.find(p=>rutC(p.rut)===rutC(f.rut)))||(!n&&L.find(p=>mismo(f,p)))};
+function accDef(f){const e=exist(f);return e?activo(e)?'entregar':'omitir':'nuevoEnt'}
 function fechaT(f){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(f.fecha);if(!m)return 0;const h=/^(\d\d?):(\d\d)$/.exec(f.hora)||[0,12,0],d=new Date(+m[1],m[2]-1,+m[3],+h[1],+h[2]),t=+d;return d.getMonth()===m[2]-1&&ymd(t)<=ymd(now())&&t>now()-399*DAY?Math.min(t,now()):0}
 function problemas(f){const R=[],e=exist(f),o=parec(f);
  if(!norm(f.numero))R.push('Falta el N° de pedido');if(f.rut&&!rutOk(f.rut))R.push('El RUT no calza con su dígito verificador');if(f.recibeRut&&!rutOk(f.recibeRut))R.push('El RUT de quien recibe no calza');
- if(f.telefono&&!telOk(f.telefono))R.push('El teléfono no tiene 9 dígitos');if(f.fecha&&!fechaT(f))R.push('La fecha no es válida');if(o)R.push('Se parece al pedido '+o.numero+(o.cliente?' de '+o.cliente:''));
+ if(f.telefono&&!telOk(f.telefono))R.push('El teléfono no tiene 9 dígitos');if(f.fecha&&!fechaT(f))R.push('La fecha no es válida');if(o)R.push('Puede ser el pedido pendiente '+o.numero+(o.cliente?' de '+o.cliente:''));
  if(e&&activo(e)&&f.cliente&&e.cliente&&!mismo(f,e))R.push('En la app ese N° está a nombre de '+e.cliente);
- if(rep(f))R.push('N° repetido en esta página');if(f.firma==='dudosa')R.push('No se distingue si está firmado');if(reten(f))R.push('Receta retenida: falta el RUT de quien recibe');
+ if(rep(f))R.push('N° repetido en esta página');if(reten(f))R.push('Receta retenida: falta el RUT de quien recibe');
  if(f.dudas.length)R.push('Letra dudosa en: '+[...new Set(f.dudas)].map(d=>({numero:'N°',cliente:'nombre',rut:'RUT',telefono:'teléfono',recibe:'quien recibe',recibeRut:'RUT de quien recibe',obs:'observaciones'})[d]||d).join(', '));return R}
 const rep=f=>norm(f.numero)&&rv.rows.some(g=>g!==f&&g.acc!=='omitir'&&norm(g.numero)===norm(f.numero));
 const reten=f=>f.acc==='entregar'&&exist(f)?.receta==='Retenida'&&!rutOk(f.recibeRut);
 const bloq=f=>f.acc!=='omitir'&&(!norm(f.numero)||f.rut&&!rutOk(f.rut)||f.recibeRut&&!rutOk(f.recibeRut)||rep(f)||reten(f));
 const pend=f=>f.acc!=='omitir'&&(bloq(f)||(!f.ok&&problemas(f).length>0));
 function rowH(f,i){const e=exist(f),o=parec(f),D=k=>f.dudas.includes(k)&&!f.ok?' class="dud"':'';
- const L=e?(activo(e)?[['entregar','Marcar entregado'],['omitir','Ya registrado: omitir']]:[['omitir','Ya cerrado: omitir']]):[['nuevo','Nuevo, pendiente'],['nuevoEnt','Nuevo, ya entregado'],['omitir','Omitir']];if(!L.some(a=>a[0]===f.acc))f.acc=accDef(f);
+ const L=e?(activo(e)?[['entregar','Descontar del pendiente'],['omitir','Omitir']]:[['omitir','Ya cerrado: omitir']]):[['nuevoEnt','Registrar entregado'],['omitir','Omitir']];if(!L.some(a=>a[0]===f.acc))f.acc=accDef(f);
  const R=problemas(f),nw=!e&&f.acc!=='omitir',inp=(k,l,s,x='')=>`<label>${l}<input data-k="${k}" id="r${i}${s}"${D(k)} value="${esc(f[k])}" autocomplete="off"${x}></label>`;
  return`<div class="rr${pend(f)?' pend':''}${f.acc==='omitir'?' off':''}" data-r="${i}"><div class="f2">${inp('numero','N° pedido','n')}<label>Acción<select data-k="acc" id="r${i}a">${L.map(([k,n])=>`<option value="${k}"${k===f.acc?' selected':''}>${n}</option>`).join('')}</select></label>
  ${inp('cliente','Cliente','c')}${inp('rut','RUT','r')}${nw?inp('telefono','Teléfono','t',' inputmode="numeric"')+`<label>Estación<select data-k="estacion" id="r${i}e">${opt(SZ,f.estacion)}</select></label><label>Tipo<select data-k="tipo" id="r${i}p"><option value="retiro">Retiro</option><option value="despacho"${f.tipo==='despacho'?' selected':''}>Despacho</option></select></label>`:''}
  ${['entregar','nuevoEnt'].includes(f.acc)?inp('recibe','Recibe','q')+inp('recibeRut','RUT de quien recibe','u'):''}</div>
- ${f.acc!=='omitir'&&R.length?`<p class="${f.ok&&!bloq(f)?'note':'err'}">${R.map(esc).join('. ')}.</p>`:''}${o&&f.acc!=='omitir'?`<button class="btn" data-use="${esc(o.numero)}">Usar N° ${esc(o.numero)}</button>`:''}
+ ${f.acc!=='omitir'&&R.length?`<p class="${f.ok&&!bloq(f)?'note':'err'}">${R.map(esc).join('. ')}.</p>`:''}${nw&&!o?'<p class="note">No estaba pendiente en la app.</p>':''}${o&&f.acc!=='omitir'?`<button class="btn" data-use="${esc(o.numero)}">Usar N° ${esc(o.numero)}</button>`:''}
  ${f.acc!=='omitir'&&R.length?`<label class="ck"><input type="checkbox" data-ok id="r${i}k"${f.ok?' checked':''}> Comparé esta fila con la foto y está correcta</label>`:''}</div>`}
-function openRev(){sheet('rev',head('Revisa antes de guardar',rv.rows.length+(rv.rows.length===1?' fila leída.':' filas leídas.')+' En rojo, las que debes comparar con la foto.')+(rv.mal.length?`<p class="banner">No se pudo leer la parte ${rv.mal.join(' y ')} de ${rv.n} de la página. Guarda estas filas y vuelve a fotografiar lo que falta.</p>`:'')+`<div class="rv"><div class="pic"><div class="sc"><img id="pImg" alt="Foto de la página del libro"></div><div class="seg" style="margin-top:6px"><button data-z="-1">Alejar</button><button data-z="1">Acercar</button></div></div><div><div id="rows">${rv.rows.map(rowH).join('')}</div><div class="savebar" id="sbar"></div></div></div>`,true);$('#pImg').src=rv.url;$('#pImg').style.width=rv.z*100+'%';bar()}
-function bar(){const n=rv.rows.filter(f=>f.acc!=='omitir').length,k=rv.rows.filter(pend).length;$('#sbar').innerHTML=`${k?`<p class="err">Falta${k>1?'n':''} ${k} fila${k>1?'s':''} por revisar.</p>`:''}<button class="btn p" data-a="revOk"${k||!n?' disabled':''}>${n?'Guardar '+n+(n===1?' pedido':' pedidos'):'Nada que guardar'}</button>`}
+function openRev(){sheet('rev',head('Revisa antes de guardar',rv.rows.length+(rv.rows.length===1?' fila leída.':' filas leídas.')+' Cada fila es una entrega. En rojo, las que debes comparar con la foto.')+(rv.auto?`<p class="note" style="margin-bottom:10px"><b>Ya descontados solos:</b> ${esc(rv.auto.split(' ').join(', '))}</p>`:'')+(rv.nota?`<p class="banner">${esc(rv.nota)}</p>`:'')+`<div class="rv"><div class="pic"><div class="sc"><img id="pImg" alt="Foto de la página del libro"></div><div class="seg" style="margin-top:6px"><button data-z="-1">Alejar</button><button data-z="1">Acercar</button></div></div><div><div id="rows">${rv.rows.map(rowH).join('')}</div><div class="savebar" id="sbar"></div></div></div>`,true);$('#pImg').src=rv.url;$('#pImg').style.width=rv.z*100+'%';bar()}
+function bar(){const n=rv.rows.filter(f=>f.acc!=='omitir').length,k=rv.rows.filter(pend).length;$('#sbar').innerHTML=`${k?`<p class="err">Falta${k>1?'n':''} ${k} fila${k>1?'s':''} por revisar.</p>`:''}<button class="btn p" data-a="revOk"${k?' disabled':''}>${n?'Guardar '+n+(n===1?' entrega':' entregas'):'Nada nuevo: cerrar página'}</button>`}
 function reRow(i){const el=$(`[data-r="${i}"]`);if(el)el.outerHTML=rowH(rv.rows[i],i);bar()}
-async function saveRev(){if(!rv||rv.rows.some(pend))return;const N=rv.rows.filter(f=>f.acc==='nuevo'||f.acc==='nuevoEnt'),E=rv.rows.filter(f=>f.acc==='entregar');let n=0,dup=0;
- if(E.length){const r=await hacer(()=>api('lote',E.map(f=>({id:exist(f).id,tipo:'entregar',d:{libro:true,recibe:f.recibe,recibeRut:f.recibeRut}}))));if(!r)return;n+=E.length;E.forEach(f=>f.acc='omitir')}
+async function saveRev(){if(!rv||busy||rv.rows.some(pend))return;const id=rv.id,N=rv.rows.filter(f=>f.acc==='nuevo'||f.acc==='nuevoEnt'),E=rv.rows.filter(f=>f.acc==='entregar');let n=0,dup=0;
+ if(E.length){const r=await hacer(()=>api('lote',E.map(f=>({id:exist(f).id,tipo:'entregar',d:{libro:true,recibe:f.recibe,recibeRut:f.recibeRut,cuando:f.hora?fechaT(f):0}}))));if(!r)return;n+=E.length;E.forEach(f=>f.acc='omitir')}
  if(N.length){const r=await hacer(()=>api('crear',N.map(f=>({numero:f.numero,cliente:f.cliente,rut:f.rut,telefono:f.telefono,courier:f.courier,bultos:f.bultos,tipo:f.tipo||'retiro',estacion:f.estacion,obs:f.obs,creado:fechaT(f),origen:'libro',entregado:f.acc==='nuevoEnt',recibe:f.recibe,recibeRut:f.recibeRut}))));if(!r)return rv&&openRev();n+=r.pedidos.length;dup=r.duplicados.length}
- close();toast(n+(n===1?' pedido guardado':' pedidos guardados')+(dup?` · ${dup} ya existían`:''))}
+ await cerrarLec(id);close();toast(n+(n===1?' entrega guardada':' entregas guardadas')+(dup?` · ${dup} ya existían`:''))}
 
 /* ---------- lote, arqueo, ajustes ---------- */
 function openLote(sel){const L=items().filter(p=>p.tipo==='despacho'&&p.estado==='hub').sort((a,b)=>a.creado-b.creado);sel=sel||{ids:[],c:'',r:''};tmp={L};
@@ -364,7 +359,7 @@ function openArq(){tmp={m:{}};const L=items().filter(p=>p.estado==='hub');
 async function arqGo(){const r=await hacer(()=>api('arqueo',tmp.m));if(r){close();toast(r.faltan?r.faltan+' por buscar: quedaron con alerta':'Todo cuadra')}}
 function openCfg(){const ad=user.rol==='admin';
  sheet('cfg',head('Ajustes y respaldo',ad?'Se comparten con todas las tablets.':'Solo un administrador puede cambiarlos.')+`<div class="boxx"><h3>Respaldo en Excel</h3><p class="note">${resp?'Último: '+esc(fdt(resp))+'. ':''}Se actualiza solo cada noche en Google Drive y se envía por correo a la farmacia los lunes.</p>${ad?'<div class="row"><button class="btn" data-a="respaldar">Actualizar ahora</button><button class="btn" data-a="correo">Actualizar y enviar por correo</button></div>':''}</div>
- <div class="boxx"><h3>Libro de registro</h3><label>Columnas del libro, de izquierda a derecha (ayuda a la IA)<textarea id="cCol" placeholder="Ej: fecha, N° pedido, nombre cliente, RUT, hora de retiro, firma">${esc(A.columnas)}</textarea></label></div>
+ <div class="boxx"><h3>Libro de registro</h3><label>Columnas del libro, de izquierda a derecha (ayuda a Claude a leer mejor)<textarea id="cCol" placeholder="Ej: fecha, N° pedido, nombre cliente, RUT, hora de retiro, firma">${esc(A.columnas)}</textarea></label></div>
  <div class="boxx"><h3>Despacho y avisos</h3><label>Couriers, separados por coma<input id="cCo" value="${esc(A.couriers.join(', '))}"></label><label>Firma en WhatsApp<input id="cFi" value="${esc(A.firma)}"></label></div>
  <div class="boxx"><h3>Alertas, en horas</h3><div class="fg">${[['despacho','Despacho atrasado'],['ruta','En ruta sin confirmar'],['retiro','Cliente no retira'],['devolver','Devolver al origen']].map(([k,l])=>`<label>${l}<input type="number" min="1" id="cA_${k}" value="${esc(A.alertas[k])}"></label>`).join('')}</div></div>
  ${ad?'<button class="btn p" style="width:100%" data-l="cfg">Guardar ajustes</button>':''}`)}
@@ -382,17 +377,18 @@ let qt;$('#q').addEventListener('input',e=>{q=e.target.value;slot='';extra=null;
 $('#q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;q=e.target.value;const p=items().find(x=>norm(x.numero)&&norm(x.numero)===norm(q));if(p)return openDetail(p.id);const L=visible();if(q.trim()&&L.length===1)openDetail(L[0].id)});
 const on=(id,f)=>$(id).addEventListener('click',f);
 on('#opBtn',()=>{user=null;LS.s('sesion',null);P.clear();rev=0;loaded=false;openLogin()});on('#cfgBtn',openCfg);on('#newBtn',()=>openForm());on('#loteBtn',()=>openLote());on('#arqBtn',openArq);on('#codeBtn',()=>scan(codigo));
-on('#bookBtn',()=>$('#fBook').click());on('#labelBtn',()=>$('#fLabel').click());
-$('#fBook').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';leer(f,'libro')});
-$('#fLabel').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';leer(f,'etiqueta')});
-$('#ov').addEventListener('click',e=>{if(e.target.id==='ov'&&['detail','cfg','msg','scan'].includes(mode))close()});
+on('#bookBtn',()=>$('#fBook').click());on('#lec',openLec);
+$('#fBook').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';subir(f)});
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov'&&['detail','cfg','msg','scan','lec'].includes(mode))close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&['detail','cfg','msg','scan'].includes(mode))close()});
 $('#sheet').addEventListener('submit',async e=>{e.preventDefault();const i=e.target.id;if(i==='frm')return submitForm();if(i==='logForm')return entrar();
  if(i==='urlForm'){const u=$('#uIn').value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u))return $('#uErr').textContent='Debe empezar con https://script.google.com/ y terminar en /exec';url=u;try{await api('ping');LS.s('api',u);openLogin()}catch(x){url='';$('#uErr').textContent=x.message}}});
 $('#sheet').addEventListener('click',e=>{const g=s=>e.target.closest(s);let b;
  if(b=g('[data-op]')){$$('[data-op]').forEach(x=>x.classList.toggle('on',x===b));$('#lPin').focus();return}
  if(b=g('[data-est]')){est=b.dataset.est;$$('[data-est]').forEach(x=>x.classList.toggle('on',x===b));return}
- if(b=g('[data-again]')){close();$(b.dataset.again==='libro'?'#fBook':'#fLabel').click();return}
+ if(b=g('[data-again]')){close();$('#fBook').click();return}
+ if(b=g('[data-rev]'))return abrirLec(b.dataset.rev);
+ if(b=g('[data-desc]')){const i=b.dataset.desc;if(armed!==i){armed=i;return toast('Toca de nuevo para descartar la foto')}cerrarLec(i,true,'Foto descartada').then(r=>r&&openLec());return}
  if(b=g('[data-z]')){rv.z=Math.min(4,Math.max(1,rv.z+.5*b.dataset.z));$('#pImg').style.width=rv.z*100+'%';return}
  if(b=g('[data-use]')){const i=+b.closest('[data-r]').dataset.r,f=rv.rows[i];f.numero=b.dataset.use;f.dudas=f.dudas.filter(d=>d!=='numero');f.acc=accDef(f);reRow(i);return}
  if(b=g('[data-q] button')){const w=b.parentElement,v=b.dataset.v==='1';tmp.m[w.dataset.q]=v;w.children[0].className=v?'y':'';w.children[1].className=v?'':'n';const n=Object.keys(tmp.m).length;$('#aGo').disabled=false;$('#aGo').textContent='Cerrar arqueo · '+n+' revisado'+(n>1?'s':'');return}
