@@ -111,6 +111,7 @@ label.ck{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15p
 .rr{border:1.5px solid var(--ln);border-radius:8px;padding:12px;margin-bottom:10px;display:grid;gap:8px}
 .rr.pend{border-color:var(--red)}.rr.off{opacity:.55}.rr .f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .dud{border-color:var(--red);border-width:2.5px}
+.etq{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px;margin-bottom:14px;align-items:start}.etq img{width:100%;border-radius:8px;border:1.5px solid var(--ln);display:block}
 #cam{width:100%;min-height:240px;border-radius:8px;overflow:hidden;background:#000}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;font-weight:600;z-index:30;width:max-content;max-width:90vw}
 .prog{height:10px;border-radius:5px;background:var(--ln);overflow:hidden}.prog i{display:block;height:100%;width:35%;background:var(--blue);animation:mv 1.6s infinite ease-in-out}
@@ -128,10 +129,11 @@ label.ck{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15p
 <section class="wrap">
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="acts">
+    <button class="btn p" id="etqBtn">Fotografiar etiqueta</button>
     <button class="btn p" id="bookBtn">Fotografiar libro de entregas</button>
     <button class="btn" id="lec" hidden></button>
     <button class="btn" id="newBtn">Nuevo pedido</button>
-    <button class="btn" id="codeBtn">Escanear código</button>
+    <button class="btn" id="codeBtn">Buscar por código</button>
     <button class="btn" id="loteBtn">Despachar lote</button>
     <button class="btn" id="arqBtn">Arqueo</button>
   </div>
@@ -139,6 +141,7 @@ label.ck{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15p
     <input id="q" type="search" placeholder="Buscar o pistolear N°, nombre, RUT" autocomplete="off" aria-label="Buscar pedido">
   </div>
   <input type="file" id="fBook" accept="image/*" capture="environment" hidden aria-label="Foto del libro">
+  <input type="file" id="fEtq" accept="image/*" capture="environment" hidden aria-label="Foto de la etiqueta">
 </section>
 <section class="shelf" aria-label="Estaciones"><div class="wrap"><div class="sts" id="sts"></div><p class="keyl">Cada caja es un pedido. En rojo, los que tienen alerta. Toca una estación para ver su contenido.</p></div></section>
 <main class="wrap">
@@ -164,7 +167,7 @@ let url=API_URL||LS.g('api')||'',user=LS.g('sesion'),P=new Map(),A={couriers:[],
 let filt='hub',slot='',q='',shown=60,mode=null,cur=null,sub=0,armed='',busy=false,rv=null,est='Mesón',tmp=null,job=0,cam=null,camGen=0,extra=null;
 
 const activo=p=>p.estado==='hub'||p.estado==='ruta',items=()=>[...P.values()];
-const norm=n=>String(n??'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^0+(?=.)/,'');
+const norm=n=>String(n??'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^C(?=\d{4,}$)/,'').replace(/^0+(?=.)/,'');
 const p2=n=>String(n).padStart(2,'0');
 const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const fdt=t=>t?new Date(t).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'';
@@ -213,12 +216,13 @@ function drawSt(){const s=!!q.trim(),I=items();
  $('#live').innerHTML=loaded?`Local 1088 · ${I.filter(p=>p.estado==='hub').length} en el hub · ${hoy} entregados hoy · <b>${nA} con alerta</b>`:'Local 1088 · cargando…'}
 function card(p){const a=alerta(p);return`<button class="card${a?' al':''}" data-id="${esc(p.id)}"><span class="ch"><b>${esc(p.numero)}</b><span class="pl${p.estado==='hub'&&p.estacion==='Refrigerador'?' f':''}">${esc(p.estado==='hub'?p.estacion:EST[p.estado])}</span></span>
  <span>${esc(p.cliente||'Sin nombre')}</span><span class="sub">${p.tipo==='despacho'?'Despacho'+(p.courier?' · '+esc(p.courier):''):'Retiro en local'}${p.bultos>1?' · '+esc(p.bultos)+' bultos':''}</span>
+ ${simb(p.simbolos).map(s=>`<span class="tg">${esc(s)}</span>`).join('')}
  ${p.receta!=='No'?`<span class="tg">Receta ${esc(p.receta.toLowerCase())}</span>`:''}
  ${a?`<span class="alt">${esc(a)}</span>`:p.estado==='entregado'?`<span class="okt">Entregado ${esc(fdt(p.entregadoEn))}${p.recibe?' a '+esc(p.recibe):''}</span>`:`<span class="sub">${activo(p)?'En el hub hace '+dur(now()-p.creado):esc(p.motivo)}</span>`}</button>`}
 function drawList(){const L=visible();
  $('#chips').innerHTML=[['hub','En el hub'],['alerta','Con alerta'],['ruta','En ruta'],['entregado','Entregados'],['devuelto','Devueltos']].map(([k,n])=>`<button class="chip${!slot&&!q.trim()&&filt===k?' on':''}" data-f="${k}">${n}</button>`).join('');
  const bh=q.trim().length>2&&!extra?'<button class="btn more" id="allBtn">Buscar en todo el historial</button>':'';
- $('#list').innerHTML=!loaded?'<p class="empty">Cargando pedidos…</p>':!L.length?`<p class="empty">${P.size||q.trim()?'No hay pedidos en esta vista.':'Todavía no hay pedidos. Toca “Nuevo pedido” o “Escanear código” para ingresar lo que está por entregar. Lo que se anote en el libro se descuenta de aquí.'}</p>${bh}`:L.slice(0,shown).map(card).join('')+(L.length>shown?`<button class="btn more" id="moreBtn">Ver más (${L.length-shown})</button>`:'')+bh}
+ $('#list').innerHTML=!loaded?'<p class="empty">Cargando pedidos…</p>':!L.length?`<p class="empty">${P.size||q.trim()?'No hay pedidos en esta vista.':'Todavía no hay pedidos. Toca “Fotografiar etiqueta” para ingresar lo que está por entregar. Lo que se anote en el libro se descuenta de aquí.'}</p>${bh}`:L.slice(0,shown).map(card).join('')+(L.length>shown?`<button class="btn more" id="moreBtn">Ver más (${L.length-shown})</button>`:'')+bh}
 function drawKpi(){const t0=new Date();t0.setHours(0,0,0,0);const D=[];for(let i=6;i>=0;i--){const d=new Date(t0);d.setDate(d.getDate()-i);D.push(ymd(d))}
  const I=items(),ent=I.filter(p=>p.estado==='entregado'&&D.includes(ymd(p.entregadoEn))),T=ent.filter(p=>!p.sinTiempo).map(p=>p.entregadoEn-p.creado).filter(x=>x>=0).sort((a,b)=>a-b),med=T.length?T[Math.floor((T.length-1)/2)]:null;
  $('#kg').innerHTML=[[ent.length,'pedidos entregados'],[med===null?'—':dur(med),'tiempo mediano en el hub'],[ent.length?Math.round(ent.filter(p=>!p.intentos).length/ent.length*100)+'%':'—','entregados al primer intento'],[I.filter(p=>p.estado==='devuelto'&&D.includes(ymd(p.estadoEn))).length,'devueltos al origen']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
@@ -243,7 +247,8 @@ async function openLogin(){
 }
 async function entrar(){const n=$('[data-op].on')?.dataset.op,p=$('#lPin').value.trim(),e=m=>{if($('#lErr'))$('#lErr').textContent=m};if(!n)return e('Elige tu nombre.');if(!p)return e('Escribe tu código.');if(busy)return;busy=true;e('Entrando…');
  try{user=await api('login',n,p);LS.s('sesion',user);LS.s('ultimo',n);busy=false;close();inicio()}catch(x){busy=false;if($('#lPin'))$('#lPin').value='';e(x.message)}}
-function inicio(){$('#app').hidden=false;$('#opBtn').hidden=false;$('#opBtn').textContent=user.nombre+' · salir';draw();sync(true)}
+let nuevo=false; // ¿el servidor ya tiene las columnas Símbolos y Dirección?
+function inicio(){api('ping').then(v=>nuevo=v.version>='2026-12-19d').catch(()=>{});$('#app').hidden=false;$('#opBtn').hidden=false;$('#opBtn').textContent=user.nombre+' · salir';draw();sync(true)}
 
 const entForm=p=>`<div class="boxx"><h3>Entregar</h3><div class="fg"><label>Recibe (nombre)<input id="eNom" value="${esc(p.tipo==='retiro'?p.cliente:'')}" autocomplete="off"></label><label>RUT de quien recibe${p.receta==='Retenida'?' (obligatorio)':''}<input id="eRut" value="${esc(p.tipo==='retiro'?p.rut:'')}" autocomplete="off"></label><label>Relación<select id="eRel"><option>Titular</option><option>Familiar</option><option>Tercero autorizado</option></select></label></div>
  <label class="ck"><input type="checkbox" id="eMay"> Es mayor de edad y verifiqué su identidad</label>${p.receta==='Retenida'?'<label class="ck"><input type="checkbox" id="eRec"> Receta física revisada y conforme</label>':''}<p class="err" id="eErr"></p><button class="btn p" data-a="entregar">Confirmar entrega</button></div>`;
@@ -251,7 +256,7 @@ function ped(id){return P.get(id)||extra?.find(p=>p.id===id)}
 function openDetail(id){const p=ped(id);if(!p)return close();cur=id;sub=p.ultimaEn;const a=alerta(p),w=waLink(p),fr=p.estacion==='Refrigerador';
  let h=head('Pedido '+esc(p.numero),`${esc(p.cliente||'Sin nombre')} · ${p.tipo==='despacho'?'Despacho':'Retiro en local'}`);
  h+=`<div class="bigloc${fr&&p.estado==='hub'?' f':''}">${a?`<strong>${esc(a)}</strong>`:p.estado==='hub'?'Está en':'Estado'}<b>${esc(p.estado==='hub'?p.estacion:EST[p.estado])}</b></div>`;
- h+=`<dl class="info">${[['RUT',p.rut],['Teléfono',p.telefono],['Bultos',p.bultos],['Canal',p.canal],['Courier',[p.courier,p.repartidor].filter(Boolean).join(' · ')],['Estación',p.estado==='hub'?'':p.estacion],['Receta',p.receta!=='No'?p.receta:''],['Intentos fallidos',p.intentos||''],['Recibió',[p.recibe,p.recibeRut,p.relacion].filter(Boolean).join(' · ')],['Entregado',fdt(p.entregadoEn)],['Cliente avisado',fdt(p.avisadoEn)],['Motivo',p.motivo],['Observaciones',p.obs]].filter(r=>r[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+ h+=`<dl class="info">${[['RUT',p.rut],['Teléfono',p.telefono],['Dirección',p.direccion],['Bultos',p.bultos],['Canal',p.canal],['Courier',[p.courier,p.repartidor].filter(Boolean).join(' · ')],['Estación',p.estado==='hub'?'':p.estacion],['Símbolos',simb(p.simbolos).join(', ')],['Receta',p.receta!=='No'?p.receta:''],['Intentos fallidos',p.intentos||''],['Recibió',[p.recibe,p.recibeRut,p.relacion].filter(Boolean).join(' · ')],['Entregado',fdt(p.entregadoEn)],['Cliente avisado',fdt(p.avisadoEn)],['Motivo',p.motivo],['Observaciones',p.obs]].filter(r=>r[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
  if(p.estado==='hub'&&p.tipo==='retiro'){if(w)h+=`<div class="row" style="margin-bottom:12px"><a class="wa" href="${esc(w)}" target="_blank" rel="noopener">WhatsApp: listo para retiro</a><button class="btn" data-a="avisado">Marcar cliente avisado</button></div>`;h+=entForm(p)}
  if(p.estado==='hub'&&p.tipo==='despacho')h+=`<div class="boxx"><h3>Entregar al courier</h3>${fr?'<p class="err">Va refrigerado: confirma el contenedor térmico.</p>':''}<div class="fg"><label>Courier<select id="dCou">${opt([...new Set([p.courier,...A.couriers].filter(Boolean))],p.courier)}</select></label><label>Repartidor o patente<input id="dRep" autocomplete="off"></label></div><button class="btn p" data-a="ruta">Salió a ruta</button></div>`;
  if(p.estado==='ruta')h+=entForm(p)+`<div class="boxx"><h3>No se pudo entregar</h3><label>Motivo<select id="nMot"><option>Nadie en el domicilio</option><option>Dirección incorrecta</option><option>Cliente rechaza</option><option>Solo había un menor de edad</option><option>Falta receta</option><option>Producto dañado</option><option>Otro</option></select></label>${fr?'<p class="err">Cadena de frío: al volver, sepáralo hasta que lo evalúe el QF.</p>':''}<button class="btn r" data-a="fallo">Vuelve al ${esc(p.estacion.toLowerCase())}</button></div>`;
@@ -259,20 +264,27 @@ function openDetail(id){const p=ped(id);if(!p)return close();cur=id;sub=p.ultima
  h+=`<div class="row" style="margin-bottom:12px"><button class="btn" data-a="edit">Editar datos</button>${activo(p)?'':'<button class="btn" data-a="reabrir">Reabrir (corrección)</button>'}${user?.rol==='admin'?'<button class="btn r" data-a="borrar">Eliminar</button>':''}</div><div class="boxx"><h3>Historial</h3><ul class="hist" id="hist"><li>Cargando…</li></ul></div>`;
  sheet('detail',h);
  api('historial',id).then(L=>{if(cur===id&&$('#hist'))$('#hist').innerHTML=L.reverse().map(x=>`<li><time>${esc(fdt(x.t))}</time> · <b>${esc(x.por)}</b><br>${esc(x.a)}</li>`).join('')}).catch(()=>{if(cur===id&&$('#hist'))$('#hist').innerHTML='<li>No se pudo cargar.</li>'})}
-const FF=[['numero','N° de pedido*'],['cliente','Nombre del cliente'],['rut','RUT'],['telefono','Teléfono'],['canal','Canal (web, app…)'],['bultos','Bultos']];
-function openForm(p,v,dudas,org){v=v||p||{tipo:'retiro',bultos:1,receta:'No'};dudas=dudas||[];est=v.estacion||'Mesón';tmp={org:org||'manual'};
- sheet('form',`<form id="frm">${head(p?'Editar '+esc(p.numero):'Nuevo pedido',dudas.length?'Revisa los campos en rojo: la lectura no es segura.':'')}
- <p class="note" style="margin-bottom:6px">¿Dónde queda?</p>${dos(est)}
+const FF=[['numero','N° de pedido*'],['cliente','Nombre del cliente'],['rut','RUT'],['telefono','Teléfono'],['direccion','Dirección del cliente (solo despacho)'],['canal','Canal (web, app…)'],['bultos','Bultos']];
+function openForm(p,v,dudas,org,x){v=v||p||{tipo:'retiro',bultos:1,receta:'No'};dudas=dudas||[];est=(v.estacion||'Mesón').trim();tmp={org:org||'manual',x};const S=simb(v.simbolos),dd=k=>dudas.includes(k)?' class="dud"':'';
+ sheet('form',`<form id="frm">${head(p?'Editar '+esc(p.numero):'Nuevo pedido',dudas.length?'Revisa los campos en rojo: la lectura no es segura.':x?'Compara los datos con la foto.':'')}
+ ${x?`<div class="etq">${x.logo?`<img src="${x.logo}" alt="Símbolos junto al logo">`:''}<img src="${x.img}" alt="Etiqueta"></div>`:''}
+ <p class="note" style="margin-bottom:6px">${x&&!p?'¿Trae copo de nieve ❄ junto al logo?':'¿Dónde queda?'}</p>${x&&!p?dos(est).replace('>Mesón<','>No · va al Mesón<').replace('>Refrigerador<','>❄ Sí · va al Refrigerador<'):dos(est)}
+ <label class="ck" style="margin-bottom:12px"><input type="checkbox" id="f_p"${S.includes('Pendiente (P)')?' checked':''}> Trae una P (pendiente)</label>
  <div class="fg">${FF.map(([k,l])=>`<label>${l}<input id="f_${k}" class="${dudas.includes(k)?'dud':''}" value="${esc(v[k]??'')}" autocomplete="off"${k==='bultos'||k==='telefono'?' inputmode="numeric"':''}${p&&k==='numero'?' readonly':''}></label>`).join('')}
- <label>Tipo<select id="f_tipo"><option value="retiro">Retiro en local</option><option value="despacho"${v.tipo==='despacho'?' selected':''}>Despacho</option></select></label>
+ <label>Otro símbolo de la etiqueta<input id="f_sim" value="${esc(S.filter(s=>s!=='Pendiente (P)').join(', '))}" autocomplete="off"></label>
+ ${x&&!p?`<label>Fecha de la etiqueta<input type="date" id="f_fecha"${dd('fecha')} value="${esc(x.fecha)}"></label>`:''}
+ <label>Tipo<select id="f_tipo"${dd('tipo')}><option value="retiro">Retiro en local</option><option value="despacho"${v.tipo==='despacho'?' selected':''}>Despacho</option></select></label>
  <label>Courier<select id="f_courier"><option></option>${opt([...new Set([...A.couriers,v.courier].filter(Boolean))],v.courier)}</select></label>
  <label>Receta<select id="f_receta">${opt(['No','Simple','Retenida'],v.receta)}</select></label></div>
  <label style="margin-top:12px">Observaciones (sin nombres de medicamentos)<textarea id="f_obs">${esc(v.obs||'')}</textarea></label>
  <p class="err" id="fErr" style="margin:10px 0"></p><button class="btn p" style="width:100%">${p?'Guardar cambios':'Registrar pedido'}</button></form>`);cur=p?p.id:null}
-async function submitForm(){const d={estacion:est,origen:tmp.org},er=m=>$('#fErr').textContent=m;FF.forEach(([k])=>d[k]=$('#f_'+k).value.trim());['tipo','courier','receta'].forEach(k=>d[k]=$('#f_'+k).value);d.obs=$('#f_obs').value.trim();
+async function submitForm(){const d={estacion:est,origen:tmp.org},er=m=>$('#fErr').textContent=m;FF.forEach(([k])=>d[k]=$('#f_'+k).value.trim());['tipo','courier','receta'].forEach(k=>d[k]=$('#f_'+k).value);d.obs=$('#f_obs').value.trim();d.simbolos=[$('#f_p').checked?'Pendiente (P)':'',$('#f_sim').value.trim().replace(/;/g,',')].filter(Boolean).join('; ');
+ if(!nuevo)d.obs=[d.obs,...[['Dirección',d.direccion],['Símbolos',d.simbolos]].filter(([k,t])=>t&&!d.obs.includes(k+': ')).map(([k,t])=>k+': '+t)].filter(Boolean).join(' · ');
+ if($('#f_fecha')?.value)d.creado=new Date($('#f_fecha').value+'T12:00').getTime();if(!SZ.includes(est))return er('Indica si trae copo de nieve.');
  if(!norm(d.numero))return er('Falta el N° de pedido.');if(d.rut&&!rutOk(d.rut))return er('El RUT no calza con su dígito verificador. Corrígelo o déjalo vacío.');if(d.telefono&&!telOk(d.telefono))return er('El teléfono debe tener 9 dígitos.');
  if(cur){const id=cur;if(await accion(id,'editar',d))openDetail(id);return}
- const r=await hacer(()=>api('crear',[d]));if(!r)return;if(r.duplicados.length)return er('Ese N° de pedido ya está registrado.');close();toast(`Pedido ${d.numero} en ${d.estacion}`)}
+ const r=await hacer(()=>api('crear',[d]));if(!r)return;if(r.duplicados.length)return er('Ese N° de pedido ya está registrado.');
+ if(tmp.org==='etiqueta')return sheet('msg',head('Pedido '+esc(d.numero)+' guardado','Déjalo en el '+esc(d.estacion.toLowerCase())+'.')+'<div class="row"><button class="btn p" data-etq>Fotografiar otra etiqueta</button><button class="btn" data-a="close">Listo</button></div>');close();toast(`Pedido ${d.numero} en ${d.estacion}`)}
 async function act(a){
  if(a==='close')return close();if(a==='relogin')return openLogin();if(a==='revOk')return saveRev();
  if(a==='respaldar'||a==='correo'){if(a==='correo'&&armed!==a){armed=a;return toast('Toca de nuevo para enviarlo a la farmacia')}toast('Generando el Excel…');const r=await hacer(()=>api('respaldar',a==='correo'));if(r){resp=r.respaldo;openCfg();toast(r.correo?'Excel actualizado y enviado':'Excel actualizado en Drive')}return}
@@ -298,7 +310,71 @@ async function scan(cb,t){await stopCam();const g=camGen;sheet('scan',head(t||'E
   await c.start({facingMode:'environment'},{fps:10,qrbox:(w,h)=>({width:Math.floor(w*.85),height:Math.floor(h*.55)})},async x=>{if(done)return;done=true;try{navigator.vibrate?.(60)}catch(e){}await stopCam();close();cb(x.trim())},()=>{});
   if(g!==camGen&&!done){try{await c.stop()}catch(e){}}else if(!done)cam=c}
  catch(e){if($('#cErr'))$('#cErr').textContent='No pude abrir la cámara. En Chrome, toca el candado junto a la dirección y permite la cámara.'}}
-function codigo(x){const p=items().find(y=>norm(y.numero)===norm(x));if(p)return openDetail(p.id);openForm(null,{numero:x.slice(0,60),tipo:'retiro',bultos:1,receta:'No'});toast('No está registrado: complétalo para ingresarlo')}
+function codigo(x){const p=items().find(y=>norm(y.numero)===norm(x));if(p)return openDetail(p.id);sheet('msg',head(esc(x.slice(0,60))+' no está registrado','Fotografía la etiqueta completa para traer el nombre, el teléfono y la dirección.')+'<div class="row"><button class="btn p" data-etq>Fotografiar etiqueta</button><button class="btn" data-man="'+esc(x.slice(0,60))+'">Escribir a mano</button></div>')}
+
+/* ---------- etiqueta: foto → datos, todo dentro de la tablet (la foto no se sube ni se guarda) ---------- */
+const CDN='https://cdn.jsdelivr.net/npm/',ZX=CDN+'zxing-wasm@3.1.9/dist/';
+const carga=u=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${u}"]`)?.dataset.ok)return ok();const s=document.createElement('script');s.src=u;s.onload=()=>{s.dataset.ok=1;ok()};s.onerror=()=>{s.remove();ko(new Error('Sin internet'))};document.head.append(s)});
+let lector=null;
+function prepLector(){if(!lector){lector=(async()=>{await Promise.all([carga(ZX+'iife/reader/index.js'),carga(CDN+'tesseract.js@7.0.0/dist/tesseract.min.js')]);
+  ZXingWASM.prepareZXingModule({overrides:{locateFile:(f,p)=>f.endsWith('.wasm')?ZX+'reader/'+f:p+f}});
+  return Tesseract.createWorker('spa',1,{langPath:CDN+'@tesseract.js-data/spa/4.0.0_best_int'})})();lector.catch(()=>lector=null)}return lector}
+const lienzo=(w,h)=>{const c=document.createElement('canvas');c.width=Math.round(w);c.height=Math.round(h);const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';return[c,x]};
+/* Busca el código de barras girando la foto de a poco; devuelve texto y las dos esquinas de arriba en coordenadas de la foto */
+async function barras(bm){const k=Math.min(1,1700/Math.max(bm.width,bm.height)),L=Math.hypot(bm.width,bm.height)*k;
+ for(const g of[0,-8,8,-16,16,-24,24,-32,32,-40,40]){const a=g*Math.PI/180,[c,x]=lienzo(g?L:bm.width*k,g?L:bm.height*k);x.translate(c.width/2,c.height/2);x.rotate(a);x.scale(k,k);x.drawImage(bm,-bm.width/2,-bm.height/2);
+  const r=(await ZXingWASM.readBarcodes(x.getImageData(0,0,c.width,c.height),{formats:['Code128'],tryHarder:true})).find(y=>/^[A-Z]?\d{6,20}$/.test(y.text.trim()));
+  if(r){const inv=p=>{const u=(p.x-c.width/2)/k,v=(p.y-c.height/2)/k;return{x:u*Math.cos(a)+v*Math.sin(a)+bm.width/2,y:-u*Math.sin(a)+v*Math.cos(a)+bm.height/2}};return{t:r.text.trim(),a:inv(r.position.topLeft),b:inv(r.position.topRight)}}}
+ if('BarcodeDetector'in window)try{const r=(await new BarcodeDetector({formats:['code_128']}).detect(bm))[0];if(r)return{t:r.rawValue.trim(),a:r.cornerPoints[0],b:r.cornerPoints[1]}}catch(e){}
+ return null}
+const LIMPIA=s=>s.replace(/[^\p{L}' .-]/gu,' ').replace(/\s+/g,' ').replace(/^[\s.'-]+|[\s.'-]+$/g,'');
+/* Reagrupa las palabras en renglones según su posición: el rótulo y su valor quedan juntos aunque estén en columnas */
+function renglones(D,U){const R=[];(D.blocks||[]).flatMap(q=>q.paragraphs).flatMap(q=>q.lines).flatMap(q=>q.words).filter(p=>p.text.trim()&&p.confidence>25).map(p=>({t:p.text,x:p.bbox.x0,X:p.bbox.x1,y:p.bbox.y0,Y:p.bbox.y1})).sort((a,b)=>a.x-b.x).forEach(p=>{
+  let m=null,g=1e9;for(const f of R){const u=f.at(-1),s=Math.min(u.Y,p.Y)-Math.max(u.y,p.y),e=p.x-u.X;if(s>.5*Math.min(u.Y-u.y,p.Y-p.y)&&e>-U*.03&&e<U*.7&&e<g){m=f;g=e}}m?m.push(p):R.push([p])});
+ return R.map(f=>({f,t:f.map(p=>p.t).join(' '),y:f.reduce((s,p)=>s+p.y+p.Y,0)/f.length/2})).sort((a,b)=>a.y-b.y)}
+/* Dirección del cliente: cualquier "Dirección…" que no sea la del local. Suma los renglones de abajo alineados con el valor */
+const ROT=/NOMBRE|TEL[EÉ]F|DIRECTOR|DIRECCI|CLIENTE|T[EÉ]CNICO|COMUNA|CONT[AÁ]CT|FECHA|\bRUT\b/i;
+function direccion(R,U){const i=R.findIndex(r=>/D[I1l]REC+[I1l]?[OÓ0]N/i.test(r.t)&&!/L[O0]CA[L1]/i.test(r.t));if(i<0)return null;const f=R[i].f;let k=f.findIndex(p=>/:$/.test(p.t))+1;
+ if(!k){k=f.findIndex((p,j)=>j&&p.x-f[j-1].X>U*.06);if(k<0)return''}
+ const v=f.slice(k);if(!v.length)return'';const P=[v.map(p=>p.t).join(' ')];
+ for(const s of R.slice(i+1,i+4)){if(ROT.test(s.t)||Math.abs(s.f[0].x-v[0].x)>U*.1||!/[a-zñáéíóú]{3}/i.test(s.t))break;P.push(s.t)}
+ return P.join(', ').replace(/^[\s:;.—-]+/,'').replace(/[|_~]/g,'').replace(/,\s*,/g,',').replace(/\s+/g,' ').trim().slice(0,200)}
+function datosEtq(txt,cod){const d={numero:cod||'',cliente:'',telefono:'',fecha:'',dudas:[]},L=txt.split('\n').map(s=>s.trim()).filter(Boolean);
+ if(!cod){const n=(txt.replace(/[ ]/g,'').match(/[C(0OG]2\d{7}(?!\d)/g)||[]).map(s=>'C'+s.slice(1));d.numero=n[0]||'';if(!(n.length>1&&n.every(x=>x===n[0])))d.dudas.push('numero')}
+ const i=L.findIndex(s=>/N[O0]M[BE8]RE|CL[I1l]ENTE/i.test(s)&&!/TEL|F[O0]N[O0]/i.test(s));
+ if(i>=0){d.cliente=LIMPIA(L[i].replace(/^.*?CL[I1l]E[NM]TE\s*[:;.]*/i,''));if(d.cliente.length<3)for(const s of L.slice(i+1,i+3))if(!/CL[I1l]ENTE|TEL|56|T[EÉ]CN|\d/i.test(s)){d.cliente=LIMPIA(s);break}}
+ if(d.cliente.length<3||d.cliente.split(' ').some(w=>w.length===1&&!/^[yeYE]$/.test(w))||!/ /.test(d.cliente))d.dudas.push('cliente');
+ const f=/5\s?6\W{0,3}\s?((?:\d\s?){9})(?!\d)/.exec(txt);if(f)d.telefono=f[1].replace(/\s/g,'');else d.dudas.push('telefono');
+ const m=/(\d\d)\s?[\/7I|]\s?(\d\d)\s?[\/7I|]\s?(20\d\d)/.exec(txt);if(m){const f=`${m[3]}-${m[2]}-${m[1]}`,t=Date.parse(f+'T12:00');if(Math.abs(t-now())<120*DAY)d.fecha=f}
+ return d}
+/* Caja negra con RET: filas con un tramo oscuro continuo de largo parecido al de la caja */
+function cajaNegra(c,U){const X=Math.round(U*.15),Y=Math.round(U*.02),w=Math.round(U*1.1),h=Math.round(U*.5),D=c.getContext('2d').getImageData(X,Y,w,h).data,g=new Uint8Array(w*h),H=new Uint32Array(256);
+ for(let i=0;i<g.length;i++)H[g[i]=(D[i*4]*3+D[i*4+1]*6+D[i*4+2])/10|0]++;
+ let um=128,mx=0,S=0,n0=0,s0=0;H.forEach((n,v)=>S+=n*v);H.forEach((n,v)=>{n0+=n;s0+=n*v;const n1=g.length-n0;if(!n0||!n1)return;const q=n0*n1*(s0/n0-(S-s0)/n1)**2;if(q>mx){mx=q;um=v}});
+ const R=[];for(let y=0;y<h;y++){let i=0;for(let x=0;x<=w;x++){if(x<w&&g[y*w+x]<um)i++;else{if(i>U*.13&&i<U*.27)R.push([y,x-i,x]);i=0}}}
+ let best=null;for(const[y,a,b]of R){const C=R.filter(r=>r[0]>=y&&r[0]<y+U*.16&&Math.abs(r[1]-a)<U*.025&&Math.abs(r[2]-b)<U*.025),e=Math.max(...C.map(r=>r[0]))-y;if(e>U*.06&&(!best||C.length>best.n))best={n:C.length,x:X+a,y:Y+y,w:b-a,h:e+1}}
+ return best}
+async function leerEtq(file){const w=await prepLector(),bm=await createImageBitmap(file),b=await barras(bm),U=640;let c,x;
+ if(b){const W=Math.hypot(b.b.x-b.a.x,b.b.y-b.a.y),an=Math.atan2(b.b.y-b.a.y,b.b.x-b.a.x),e=U/W;[c,x]=lienzo(U*3.4,U*1.75);x.translate(U*1.15,U*1.15);x.rotate(-an);x.scale(e,e);x.drawImage(bm,-b.a.x,-b.a.y)}
+ else{const k=Math.min(1,2400/Math.max(bm.width,bm.height));[c,x]=lienzo(bm.width*k,bm.height*k);x.drawImage(bm,0,0,c.width,c.height)}
+ bm.close?.();const rd=(await w.recognize(c,{rotateAuto:!b},{text:true,blocks:true})).data,rg=renglones(rd,U),txt=rg.map(r=>r.t).join('\n'),d=datosEtq(txt,b?.t),d0=datosEtq(rd.text,b?.t),dir=direccion(rg,U);
+ ['numero','cliente','telefono','fecha'].forEach(k=>{if((!d[k]||d.dudas.includes(k))&&d0[k]&&!d0.dudas.includes(k)){d[k]=d0[k];d.dudas=d.dudas.filter(x=>x!==k)}});d.barra=!!b;d.tipo='';
+ const q=b&&cajaNegra(c,U),sub=async(x0,y0,w0,h0,inv)=>{const[s,y]=lienzo(w0*2+40,h0*2+40);if(inv)y.filter='invert(1)';y.drawImage(c,x0,y0,w0,h0,20,20,w0*2,h0*2);return(await w.recognize(s)).data.text};
+ if(q){const m=q.h*.07;if(/RET|RE|ET/.test(await sub(q.x+m,q.y+m,q.w-2*m,q.h-2*m,1)))d.tipo='retiro';
+  for(const z of[-.07,.22])if(!d.fecha)d.fecha=datosEtq(await sub(q.x+q.w+m,q.y-q.h*z,q.w*2.3,q.h*(1+2*z)),'x').fecha}
+ else if(/\bRET\b/.test(txt))d.tipo='retiro';
+ if(!b&&!d.dudas.includes('cliente'))d.dudas.push('cliente');
+ d.direccion=dir||'';if(dir!==null){if(d.tipo==='retiro')d.dudas.push('tipo');d.tipo='despacho';d.dudas.push('direccion')}
+ if(!d.tipo)d.dudas.push('tipo');if(!d.fecha)d.dudas.push('fecha');
+ d.img=c.toDataURL('image/jpeg',.8);if(b){const[s,y]=lienzo(U*1.1,U*.5);y.drawImage(c,U*2.3,U*.12,U*1.1,U*.5,0,0,U*1.1,U*.5);d.logo=s.toDataURL('image/jpeg',.85)};return d}
+const simb=s=>String(s||'').split('; ').filter(Boolean);
+async function subirEtq(file){if(!file||busy)return;const my=++job;sheet('wait',head('Leyendo la etiqueta','La primera vez demora un poco más.')+'<div class="prog"><i></i></div>');let d;
+ try{d=await leerEtq(file)}catch(e){if(my===job&&mode==='wait')sheet('msg',head('No pude leer la etiqueta','Toma otra foto o escribe los datos.')+'<div class="row"><button class="btn p" data-etq>Tomar otra foto</button><button class="btn" data-man>Escribir a mano</button></div>');return}
+ if(my!==job||mode!=='wait')return;
+ const p=d.numero&&items().find(y=>norm(y.numero)===norm(d.numero)),x={img:d.img,logo:d.logo,fecha:d.fecha};
+ if(p&&!(activo(p)&&(!p.cliente||!p.telefono))){openDetail(p.id);return toast(p.estado==='entregado'?'Ojo: este pedido ya figura entregado':'Este pedido ya estaba registrado')}
+ if(p){openForm(p,{...p,cliente:p.cliente||d.cliente,telefono:p.telefono||d.telefono,direccion:p.direccion||d.direccion,tipo:d.tipo||p.tipo},d.dudas.filter(k=>!p[k]),'',x);return toast('Ya estaba registrado: completé los datos que faltaban')}
+ openForm(null,{numero:d.numero,cliente:d.cliente,telefono:d.telefono,direccion:d.direccion,tipo:d.tipo||'retiro',bultos:1,receta:'No',estacion:' '},d.dudas,'etiqueta',x)}
 
 /* ---------- libro: foto → Claude → revisión ---------- */
 async function achicar(file){const bm=await createImageBitmap(file),k=Math.min(1,3000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close?.();return c.toDataURL('image/jpeg',.85).split(',')[1]}
@@ -314,7 +390,8 @@ async function abrirLec(id){if(busy)return;busy=true;const my=++job;sheet('wait'
  catch(e){busy=false;if(my===job&&mode==='wait'){close();toast(e.message)}}}
 async function cerrarLec(id,d,m){const r=await hacer(()=>api('cerrarLectura',id,d),m);if(r){LC=r.lecturas;drawLec()}return r}
 const str=v=>v==null?'':String(v).trim().slice(0,200);
-const mismo=(f,p)=>(rutC(f.rut).length>6&&rutC(f.rut)===rutC(p.rut))||!!f.cliente&&f.cliente.toLowerCase().split(/\s+/).some(w=>w.length>3&&(p.cliente||'').toLowerCase().split(/\s+/).includes(w));
+const pal=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/\s+/);
+const mismo=(f,p)=>(rutC(f.rut).length>6&&rutC(f.rut)===rutC(p.rut))||pal(f.cliente).some(w=>w.length>3&&pal(p.cliente).includes(w));
 const igual=(a,b)=>{const x=norm(a.numero),y=norm(b.numero);return x&&x===y||(mismo(a,b)&&(!x||!y||dif1(x,y)))};
 function fila(x){const f={};['numero','cliente','rut','telefono','fecha','hora','courier','recibe','obs'].forEach(k=>f[k]=str(x[k]));f.recibeRut=str(x.recibe_rut);f.bultos=parseInt(x.bultos)||1;f.tipo=x.tipo==='despacho'?'despacho':x.tipo==='retiro'?'retiro':'';f.estacion=x.estacion==='Refrigerador'?'Refrigerador':'Mesón';f.firma=['si','no'].includes(x.firma)?x.firma:'dudosa';f.dudas=Array.isArray(x.dudas)?x.dudas.map(d=>str(d)==='recibe_rut'?'recibeRut':str(d)):[];f.ok=false;return f}
 const exist=f=>norm(f.numero)&&items().find(p=>norm(p.numero)===norm(f.numero));
@@ -377,7 +454,8 @@ let qt;$('#q').addEventListener('input',e=>{q=e.target.value;slot='';extra=null;
 $('#q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;q=e.target.value;const p=items().find(x=>norm(x.numero)&&norm(x.numero)===norm(q));if(p)return openDetail(p.id);const L=visible();if(q.trim()&&L.length===1)openDetail(L[0].id)});
 const on=(id,f)=>$(id).addEventListener('click',f);
 on('#opBtn',()=>{user=null;LS.s('sesion',null);P.clear();rev=0;loaded=false;openLogin()});on('#cfgBtn',openCfg);on('#newBtn',()=>openForm());on('#loteBtn',()=>openLote());on('#arqBtn',openArq);on('#codeBtn',()=>scan(codigo));
-on('#bookBtn',()=>$('#fBook').click());on('#lec',openLec);
+on('#bookBtn',()=>$('#fBook').click());const pideEtq=()=>{prepLector().catch(()=>{});$('#fEtq').click()};on('#etqBtn',pideEtq);
+$('#fEtq').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';subirEtq(f)});on('#lec',openLec);
 $('#fBook').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';subir(f)});
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'&&['detail','cfg','msg','scan','lec'].includes(mode))close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&['detail','cfg','msg','scan'].includes(mode))close()});
@@ -386,6 +464,8 @@ $('#sheet').addEventListener('submit',async e=>{e.preventDefault();const i=e.tar
 $('#sheet').addEventListener('click',e=>{const g=s=>e.target.closest(s);let b;
  if(b=g('[data-op]')){$$('[data-op]').forEach(x=>x.classList.toggle('on',x===b));$('#lPin').focus();return}
  if(b=g('[data-est]')){est=b.dataset.est;$$('[data-est]').forEach(x=>x.classList.toggle('on',x===b));return}
+ if(g('[data-etq]')){close();return pideEtq()}
+ if(b=g('[data-man]'))return openForm(null,{numero:b.dataset.man||'',tipo:'retiro',bultos:1,receta:'No'});
  if(b=g('[data-again]')){close();$('#fBook').click();return}
  if(b=g('[data-rev]'))return abrirLec(b.dataset.rev);
  if(b=g('[data-desc]')){const i=b.dataset.desc;if(armed!==i){armed=i;return toast('Toca de nuevo para descartar la foto')}cerrarLec(i,true,'Foto descartada').then(r=>r&&openLec());return}
@@ -394,7 +474,7 @@ $('#sheet').addEventListener('click',e=>{const g=s=>e.target.closest(s);let b;
  if(b=g('[data-q] button')){const w=b.parentElement,v=b.dataset.v==='1';tmp.m[w.dataset.q]=v;w.children[0].className=v?'y':'';w.children[1].className=v?'':'n';const n=Object.keys(tmp.m).length;$('#aGo').disabled=false;$('#aGo').textContent='Cerrar arqueo · '+n+' revisado'+(n>1?'s':'');return}
  if(b=g('[data-l]')){const l=b.dataset.l;if(l==='all'){$$('[data-sel]').forEach(x=>x.checked=true);loteBar()}if(l==='go')loteGo();if(l==='arq')arqGo();if(l==='cfg')cfgGo();if(l==='scan'){const s=loteSel();scan(x=>{openLote(s);marca(x)},'Escanear para el lote')}return}
  if(b=g('[data-a]'))act(b.dataset.a)});
-$('#sheet').addEventListener('change',e=>{const t=e.target;if(t.matches('[data-sel]'))return loteBar();if(!rv)return;const r=t.closest('[data-r]');if(!r)return;const i=+r.dataset.r,f=rv.rows[i];
+$('#sheet').addEventListener('change',e=>{const t=e.target;if(t.id==='f_direccion'&&t.value.trim())$('#f_tipo').value='despacho';if(t.matches('[data-sel]'))return loteBar();if(!rv)return;const r=t.closest('[data-r]');if(!r)return;const i=+r.dataset.r,f=rv.rows[i];
  if(t.matches('[data-ok]'))f.ok=t.checked;else if(t.dataset.k){f[t.dataset.k]=t.value.trim();if(t.dataset.k!=='acc')f.dudas=f.dudas.filter(d=>d!==t.dataset.k);if(t.dataset.k==='numero')f.acc=accDef(f)}
  if(t.dataset.k==='numero'||t.dataset.k==='acc')rv.rows.forEach((x,j)=>{if(j!==i)$(`[data-r="${j}"]`)?.classList.toggle('pend',pend(x))});
  setTimeout(()=>{if(!rv)return;const el=document.activeElement,id=el?.id,own=$(`[data-r="${i}"]`)?.contains(el);reRow(i);if(own&&id)document.getElementById(id)?.focus()},0)});
