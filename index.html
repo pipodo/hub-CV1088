@@ -113,6 +113,7 @@ label.ck{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15p
 .dud{border-color:var(--red);border-width:2.5px}
 .etq{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px;margin-bottom:14px;align-items:start}.etq img{width:100%;border-radius:8px;border:1.5px solid var(--ln);display:block}
 .tira{display:block;width:100%;border-radius:6px;border:1.5px solid var(--ln);margin-bottom:8px}.two small{display:block;font-size:14px;font-weight:500}.rv.solo{grid-template-columns:minmax(0,1fr)}.rv.solo .pic{position:static}
+.res{display:grid;gap:2px;width:100%;text-align:left;padding:10px 12px;margin-top:6px;min-height:46px;border:1.5px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--ink)}.cant{display:flex;align-items:center;gap:10px;flex:none}.cant .btn{min-width:46px;padding:0}#fFal>div{margin-top:8px}
 #cam{width:100%;min-height:240px;border-radius:8px;overflow:hidden;background:#000}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;font-weight:600;z-index:30;width:max-content;max-width:90vw}
 .prog{height:10px;border-radius:5px;background:var(--ln);overflow:hidden}.prog i{display:block;height:100%;width:35%;background:var(--blue);animation:mv 1.6s infinite ease-in-out}
@@ -184,7 +185,7 @@ function alerta(p){
  if(p.tipo==='despacho')return hub>=a.despacho?'Despacho atrasado':'';
  return hub>=a.devolver?'Plazo cumplido: devolver al origen':hub>=a.retiro?'Cliente no retira: contactar':'';
 }
-function waLink(p){let d=String(p.telefono||'').replace(/\D/g,'');if(d.length===8)d='569'+d;else if(d.length===9)d='56'+d;if(d.length!==11)return'';return'https://wa.me/'+d+'?text='+encodeURIComponent(`Hola ${p.cliente||''}, le escribimos de ${A.firma}. Su pedido N° ${p.numero} está listo para retiro. Por favor traiga su carnet${p.receta==='Retenida'?' y la receta física':''}. ¡Lo esperamos!`)}
+function waLink(p){let d=String(p.telefono||'').replace(/\D/g,'');if(d.length===8)d='569'+d;else if(d.length===9)d='56'+d;if(d.length!==11)return'';return'https://wa.me/'+d+'?text='+encodeURIComponent(`Hola ${p.cliente||''}, le escribimos de ${A.firma}. ${conP(p)?`Le contactamos por su pedido N° ${p.numero}, que llegó con un producto faltante.`:''}`+(conP(p)?'':`Su pedido N° ${p.numero} está listo para retiro. Por favor traiga su carnet${p.receta==='Retenida'?' y la receta física':''}. ¡Lo esperamos!`))}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3800)}
 function banner(m){$('#banner').hidden=!m;$('#banner').textContent=m||''}
 
@@ -209,19 +210,19 @@ const accion=(id,t,d,msg)=>hacer(()=>api('accion',id,t,d),msg||'Guardado');
 const hit=p=>{const s=q.trim().toLowerCase();if(!s)return false;const r=rutC(q),n=norm(q);return[p.numero,p.cliente,p.telefono,p.courier,p.recibe].join(' ').toLowerCase().includes(s)||(n.length>2&&norm(p.numero).includes(n))||(r.length>4&&rutC(p.rut).includes(r))};
 const enSt=(p,k)=>k==='ruta'?p.estado==='ruta':p.estado==='hub'&&p.estacion===k;
 function visible(){let L=extra||items();
- if(!extra){if(q.trim())L=L.filter(hit);else if(slot)L=L.filter(p=>enSt(p,slot));else L=L.filter(p=>({hub:p.estado==='hub',alerta:!!alerta(p),ruta:p.estado==='ruta',entregado:p.estado==='entregado',devuelto:p.estado==='devuelto'})[filt])}
+ if(!extra){if(q.trim())L=L.filter(hit);else if(slot)L=L.filter(p=>enSt(p,slot));else L=L.filter(p=>({hub:p.estado==='hub',alerta:!!alerta(p),falta:conP(p),ruta:p.estado==='ruta',entregado:p.estado==='entregado',devuelto:p.estado==='devuelto'})[filt])}
  return[...L].sort((a,b)=>activo(b)-activo(a)||(activo(a)?(alerta(b)?1:0)-(alerta(a)?1:0)||a.creado-b.creado:b.ultimaEn-a.ultimaEn))}
 function drawSt(){const s=!!q.trim(),I=items();
  $('#sts').innerHTML=[['Mesón','me','Mesón',30],['Refrigerador','re','Refrigerador',15],['ruta','ru','En ruta',12]].map(([k,c,n,mx])=>{const L=I.filter(p=>enSt(p,k));return`<button class="st ${c}${slot===k?' on':''}" data-slot="${k}" aria-label="${n}: ${L.length} pedidos"><span class="lb"><span>${n}</span><span>${L.length}</span></span><span class="bx${s?' dim':''}">${[...L].sort((a,b)=>s?hit(b)-hit(a):(alerta(b)?1:0)-(alerta(a)?1:0)).slice(0,mx).map(p=>`<i class="${s&&hit(p)?'hit':alerta(p)?'al':''}"></i>`).join('')}${L.length>mx?`<small>+${L.length-mx}</small>`:''}</span></button>`}).join('');
  const nA=I.filter(alerta).length,hoy=I.filter(p=>p.estado==='entregado'&&ymd(p.entregadoEn)===ymd(now())).length;
  $('#live').innerHTML=loaded?`Local 1088 · ${I.filter(p=>p.estado==='hub').length} en el hub · ${hoy} entregados hoy · <b>${nA} con alerta</b>`:'Local 1088 · cargando…'}
 function card(p){const a=alerta(p);return`<button class="card${a?' al':''}" data-id="${esc(p.id)}"><span class="ch"><b>${esc(p.numero)}</b><span class="pl${p.estado==='hub'&&p.estacion==='Refrigerador'?' f':''}">${esc(p.estado==='hub'?p.estacion:EST[p.estado])}</span></span>
- <span>${esc(p.cliente||'Sin nombre')}</span><span class="sub">${p.tipo==='despacho'?'Despacho'+(p.courier?' · '+esc(p.courier):''):'Retiro en local'}${p.bultos>1?' · '+esc(p.bultos)+' bultos':''}</span>
+ <span>${esc(p.cliente||'Sin nombre')}</span>${fPed(p)?`<span class="sub">Pedido del ${fPed(p)}</span>`:''}<span class="sub">${p.tipo==='despacho'?'Despacho'+(p.courier?' · '+esc(p.courier):''):'Retiro en local'}${p.bultos>1?' · '+esc(p.bultos)+' bultos':''}</span>
  ${simb(p.simbolos).map(s=>`<span class="tg">${esc(s)}</span>`).join('')}
  ${p.receta!=='No'?`<span class="tg">Receta ${esc(p.receta.toLowerCase())}</span>`:''}
  ${a?`<span class="alt">${esc(a)}</span>`:p.estado==='entregado'?`<span class="okt">Entregado ${esc(fdt(p.entregadoEn))}${p.recibe?' a '+esc(p.recibe):''}</span>`:`<span class="sub">${activo(p)?'En el hub hace '+dur(now()-p.creado):esc(p.motivo)}</span>`}</button>`}
 function drawList(){const L=visible();
- $('#chips').innerHTML=[['hub','En el hub'],['alerta','Con alerta'],['ruta','En ruta'],['entregado','Entregados'],['devuelto','Devueltos']].map(([k,n])=>`<button class="chip${!slot&&!q.trim()&&filt===k?' on':''}" data-f="${k}">${n}</button>`).join('');
+ $('#chips').innerHTML=[['hub','En el hub'],['alerta','Con alerta'],['falta','Con faltante'],['ruta','En ruta'],['entregado','Entregados'],['devuelto','Devueltos']].map(([k,n])=>`<button class="chip${!slot&&!q.trim()&&filt===k?' on':''}" data-f="${k}">${n}</button>`).join('');
  const bh=q.trim().length>2&&!extra?'<button class="btn more" id="allBtn">Buscar en todo el historial</button>':'';
  $('#list').innerHTML=!loaded?'<p class="empty">Cargando pedidos…</p>':!L.length?`<p class="empty">${P.size||q.trim()?'No hay pedidos en esta vista.':'Todavía no hay pedidos. Toca “Fotografiar etiqueta” para ingresar lo que está por entregar. Lo que se anote en el libro se descuenta de aquí.'}</p>${bh}`:L.slice(0,shown).map(card).join('')+(L.length>shown?`<button class="btn more" id="moreBtn">Ver más (${L.length-shown})</button>`:'')+bh}
 function drawKpi(){const t0=new Date();t0.setHours(0,0,0,0);const D=[];for(let i=6;i>=0;i--){const d=new Date(t0);d.setDate(d.getDate()-i);D.push(ymd(d))}
@@ -252,39 +253,44 @@ async function entrar(){const n=$('[data-op].on')?.dataset.op,p=$('#lPin').value
 let nuevo=false; // ¿el servidor ya tiene las columnas Símbolos y Dirección?
 function inicio(){api('ping').then(v=>nuevo=v.version>='2026-12-19d').catch(()=>{});$('#app').hidden=false;$('#opBtn').hidden=false;$('#opBtn').textContent=user.nombre+' · salir';draw();sync(true)}
 
+/* Las entregas ingresadas desde el libro no traen la fecha del pedido: solo se sabe la de entrega */
+const fPed=p=>p.origen==='libro'&&p.entregadoEn&&ymd(p.creado)===ymd(p.entregadoEn)?'':ddmm(p.creado);
 const entForm=p=>`<div class="boxx"><h3>Entregar</h3><div class="fg"><label>Recibe (nombre)<input id="eNom" value="${esc(p.tipo==='retiro'?p.cliente:'')}" autocomplete="off"></label><label>RUT de quien recibe${p.receta==='Retenida'?' (obligatorio)':''}<input id="eRut" value="${esc(p.tipo==='retiro'?p.rut:'')}" autocomplete="off"></label><label>Relación<select id="eRel"><option>Titular</option><option>Familiar</option><option>Tercero autorizado</option></select></label></div>
  <label class="ck"><input type="checkbox" id="eMay"> Es mayor de edad y verifiqué su identidad</label>${p.receta==='Retenida'?'<label class="ck"><input type="checkbox" id="eRec"> Receta física revisada y conforme</label>':''}<p class="err" id="eErr"></p><button class="btn p" data-a="entregar">Confirmar entrega</button></div>`;
 function ped(id){return P.get(id)||extra?.find(p=>p.id===id)}
 function openDetail(id){const p=ped(id);if(!p)return close();cur=id;sub=p.ultimaEn;const a=alerta(p),w=waLink(p),fr=p.estacion==='Refrigerador';
  let h=head('Pedido '+esc(p.numero),`${esc(p.cliente||'Sin nombre')} · ${p.tipo==='despacho'?'Despacho':'Retiro en local'}`);
  h+=`<div class="bigloc${fr&&p.estado==='hub'?' f':''}">${a?`<strong>${esc(a)}</strong>`:p.estado==='hub'?'Está en':'Estado'}<b>${esc(p.estado==='hub'?p.estacion:EST[p.estado])}</b></div>`;
- h+=`<dl class="info">${[['RUT',p.rut],['Teléfono',p.telefono],['Dirección',p.direccion],['Bultos',p.bultos],['Canal',p.canal],['Courier',[p.courier,p.repartidor].filter(Boolean).join(' · ')],['Estación',p.estado==='hub'?'':p.estacion],['Símbolos',simb(p.simbolos).join(', ')],['Receta',p.receta!=='No'?p.receta:''],['Intentos fallidos',p.intentos||''],['Recibió',[p.recibe,p.recibeRut,p.relacion].filter(Boolean).join(' · ')],['Entregado',fdt(p.entregadoEn)],['Cliente avisado',fdt(p.avisadoEn)],['Motivo',p.motivo],['Observaciones',p.obs]].filter(r=>r[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
- if(p.estado==='hub'&&p.tipo==='retiro'){if(w)h+=`<div class="row" style="margin-bottom:12px"><a class="wa" href="${esc(w)}" target="_blank" rel="noopener">WhatsApp: listo para retiro</a><button class="btn" data-a="avisado">Marcar cliente avisado</button></div>`;h+=entForm(p)}
+ h+=`<dl class="info">${[['Fecha del pedido',fPed(p)||'No registrada: el libro solo trae la de entrega'],['RUT',p.rut],['Teléfono',p.telefono],['Dirección',p.direccion],['Bultos',p.bultos],['Canal',p.canal],['Courier',[p.courier,p.repartidor].filter(Boolean).join(' · ')],['Estación',p.estado==='hub'?'':p.estacion],['Símbolos',simb(p.simbolos).filter(s=>s!==FP).join(', ')],['Receta',p.receta!=='No'?p.receta:''],['Intentos fallidos',p.intentos||''],['Recibió',[p.recibe,p.recibeRut,p.relacion].filter(Boolean).join(' · ')],['Entregado',fdt(p.entregadoEn)],['Cliente avisado',fdt(p.avisadoEn)],['Motivo',p.motivo],['Observaciones',p.obs]].filter(r=>r[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+ if(conP(p)){const L=falt(p.faltantes);h+=`<div class="boxx"><h3>Faltó un producto</h3><div id="dFal">${L.length?faltH(L):'<p class="note">Todavía no se indica cuál.</p>'}</div><button class="btn" data-a="falta" style="margin-top:10px">${L.length?'Cambiar productos':'Indicar qué faltó'}</button></div>`}
+ if(p.estado==='hub'&&p.tipo==='retiro'){if(w)h+=`<div class="row" style="margin-bottom:12px"><a class="wa" href="${esc(w)}" target="_blank" rel="noopener">${conP(p)?'WhatsApp: pedido incompleto':'WhatsApp: listo para retiro'}</a><button class="btn" data-a="avisado">Marcar cliente avisado</button></div>`;h+=entForm(p)}
  if(p.estado==='hub'&&p.tipo==='despacho')h+=`<div class="boxx"><h3>Entregar al courier</h3>${fr?'<p class="err">Va refrigerado: confirma el contenedor térmico.</p>':''}<div class="fg"><label>Courier<select id="dCou">${opt([...new Set([p.courier,...A.couriers].filter(Boolean))],p.courier)}</select></label><label>Repartidor o patente<input id="dRep" autocomplete="off"></label></div><button class="btn p" data-a="ruta">Salió a ruta</button></div>`;
  if(p.estado==='ruta')h+=entForm(p)+`<div class="boxx"><h3>No se pudo entregar</h3><label>Motivo<select id="nMot"><option>Nadie en el domicilio</option><option>Dirección incorrecta</option><option>Cliente rechaza</option><option>Solo había un menor de edad</option><option>Falta receta</option><option>Producto dañado</option><option>Otro</option></select></label>${fr?'<p class="err">Cadena de frío: al volver, sepáralo hasta que lo evalúe el QF.</p>':''}<button class="btn r" data-a="fallo">Vuelve al ${esc(p.estacion.toLowerCase())}</button></div>`;
  if(p.estado==='hub')h+=`<div class="row" style="margin-bottom:12px"><button class="btn" data-a="mover">Pasar al ${fr?'mesón':'refrigerador'}</button></div><details class="boxx"><summary>Devolver al origen</summary><br><label>Motivo<select id="vMot"><option>Cliente no retiró</option><option>Pedido anulado</option><option>Cliente rechaza</option><option>Producto dañado</option><option>Excursión de temperatura</option><option>Otro</option></select></label><br><button class="btn r" data-a="devolver">Confirmar devolución</button></details>`;
- h+=`<div class="row" style="margin-bottom:12px"><button class="btn" data-a="edit">Editar datos</button>${activo(p)?'':'<button class="btn" data-a="reabrir">Reabrir (corrección)</button>'}${user?.rol==='admin'?'<button class="btn r" data-a="borrar">Eliminar</button>':''}</div><div class="boxx"><h3>Historial</h3><ul class="hist" id="hist"><li>Cargando…</li></ul></div>`;
+ h+=`<div class="row" style="margin-bottom:12px"><button class="btn" data-a="edit">Editar datos</button>${conP(p)?'':'<button class="btn" data-a="falta">Registrar producto faltante</button>'}${activo(p)?'':'<button class="btn" data-a="reabrir">Reabrir (corrección)</button>'}${user?.rol==='admin'?'<button class="btn r" data-a="borrar">Eliminar</button>':''}</div><div class="boxx"><h3>Historial</h3><ul class="hist" id="hist"><li>Cargando…</li></ul></div>`;
  sheet('detail',h);
+ {const L=falt(p.faltantes);if(L.some(x=>!PR.has(x.sku)))nombres(L).then(()=>{if(cur===id&&$('#dFal'))$('#dFal').innerHTML=faltH(L)}).catch(()=>{})}
  api('historial',id).then(L=>{if(cur===id&&$('#hist'))$('#hist').innerHTML=L.reverse().map(x=>`<li><time>${esc(fdt(x.t))}</time> · <b>${esc(x.por)}</b><br>${esc(x.a)}</li>`).join('')}).catch(()=>{if(cur===id&&$('#hist'))$('#hist').innerHTML='<li>No se pudo cargar.</li>'})}
 const FF=[['numero','N° de pedido*'],['cliente','Nombre del cliente'],['rut','RUT'],['telefono','Teléfono'],['direccion','Dirección del cliente (solo despacho)'],['canal','Canal (web, app…)'],['bultos','Bultos']];
 function openForm(p,v,dudas,org,x){v=v||p||{tipo:'retiro',bultos:1,receta:'No'};dudas=dudas||[];est=(v.estacion||(p?'Mesón':'')).trim();tmp={org:org||'manual',x};const S=simb(v.simbolos),dd=k=>dudas.includes(k)?' class="dud"':'';
  sheet('form',`<form id="frm">${head(p?'Editar '+esc(p.numero):'Nuevo pedido',dudas.length?'Revisa los campos en rojo: la lectura no es segura.':x?'Compara los datos con la foto.':'')}
  ${x?`<div class="etq">${x.logo?`<img src="${x.logo}" alt="Símbolos junto al logo">`:''}<img src="${x.img}" alt="Etiqueta"></div>`:''}
  ${p?'<p class="note" style="margin-bottom:6px">¿Dónde queda?</p>'+dos(est):envase(est)}
- <label class="ck" style="margin-bottom:12px"><input type="checkbox" id="f_p"${S.includes('Pendiente (P)')?' checked':''}> Trae una P (pendiente)</label>
+ <label class="ck" style="margin-bottom:12px"><input type="checkbox" id="f_p"${S.includes(FP)?' checked':''}> Trae una P: faltó un producto</label>
+ <div class="boxx" id="fFal" hidden><h3>¿Qué producto faltó?</h3><label>SKU, código de barras o nombre<input id="f_bus" autocomplete="off" placeholder="Ej: 205059 o agua termal"></label><div id="fRes"></div><div id="fLis"></div></div>
  <div class="fg">${FF.map(([k,l])=>`<label>${l}<input id="f_${k}" class="${dudas.includes(k)?'dud':''}" value="${esc(v[k]??'')}" autocomplete="off"${k==='bultos'||k==='telefono'?' inputmode="numeric"':''}${p&&k==='numero'?' readonly':''}></label>`).join('')}
- <label>Otro símbolo de la etiqueta<input id="f_sim" value="${esc(S.filter(s=>s!=='Pendiente (P)').join(', '))}" autocomplete="off"></label>
- ${x&&!p?`<label>Fecha de la etiqueta<input type="date" id="f_fecha"${dd('fecha')} value="${esc(x.fecha)}"></label>`:''}
- ${p?(p.estado==='entregado'&&p.origen==='libro'?'':`<label>Fecha del pedido<input type="date" id="f_fped" value="${ymd(p.creado)}" max="${ymd(now())}"></label>`)+(p.estado==='entregado'?`<label>Fecha de entrega<input type="date" id="f_fent" value="${ymd(p.entregadoEn)}" max="${ymd(now())}"></label>`:''):''}
+ <label>Otro símbolo de la etiqueta<input id="f_sim" value="${esc(S.filter(s=>s!==FP).join(', '))}" autocomplete="off"></label>
+ ${x&&!p?`<label>Fecha del pedido (de la etiqueta)<input type="date" id="f_fecha"${dd('fecha')} value="${esc(x.fecha)}"></label>`:''}
+ ${p?`<label>Fecha del pedido<input type="date" id="f_fped" value="${fPed(p)?ymd(p.creado):''}" max="${ymd(now())}"></label>`+(p.estado==='entregado'?`<label>Fecha de entrega<input type="date" id="f_fent" value="${ymd(p.entregadoEn)}" max="${ymd(now())}"></label>`:''):''}
  <label>Tipo<select id="f_tipo"${dd('tipo')}><option value="retiro">Retiro en local</option><option value="despacho"${v.tipo==='despacho'?' selected':''}>Despacho</option></select></label>
  <label>Courier<select id="f_courier"><option></option>${opt([...new Set([...A.couriers,v.courier].filter(Boolean))],v.courier)}</select></label>
  <label>Receta<select id="f_receta">${opt(['No','Simple','Retenida'],v.receta)}</select></label></div>
  <label style="margin-top:12px">Observaciones (sin nombres de medicamentos)<textarea id="f_obs">${esc(v.obs||'')}</textarea></label>
- <p class="err" id="fErr" style="margin:10px 0"></p><button class="btn p" style="width:100%">${p?'Guardar cambios':'Registrar pedido'}</button></form>`);cur=p?p.id:null}
-async function submitForm(){const d={estacion:est,origen:tmp.org},er=m=>$('#fErr').textContent=m;FF.forEach(([k])=>d[k]=$('#f_'+k).value.trim());['tipo','courier','receta'].forEach(k=>d[k]=$('#f_'+k).value);d.obs=$('#f_obs').value.trim();d.simbolos=[$('#f_p').checked?'Pendiente (P)':'',$('#f_sim').value.trim().replace(/;/g,',')].filter(Boolean).join('; ');
+ <p class="err" id="fErr" style="margin:10px 0"></p><button class="btn p" style="width:100%">${p?'Guardar cambios':'Registrar pedido'}</button></form>`);cur=p?p.id:null;tmp.falt=falt(v.faltantes);drawFalt();const ft=tmp;if(ft.falt.length)nombres(ft.falt).then(()=>{if(tmp===ft)drawFalt()}).catch(()=>{})}
+async function submitForm(){const d={estacion:est,origen:tmp.org},er=m=>$('#fErr').textContent=m;FF.forEach(([k])=>d[k]=$('#f_'+k).value.trim());['tipo','courier','receta'].forEach(k=>d[k]=$('#f_'+k).value);d.obs=$('#f_obs').value.trim();d.faltantes=$('#f_p').checked?tmp.falt:[];d.simbolos=[$('#f_p').checked?FP:'',$('#f_sim').value.trim().replace(/;/g,',')].filter(Boolean).join('; ');
  if(!nuevo)d.obs=[d.obs,...[['Dirección',d.direccion],['Símbolos',d.simbolos]].filter(([k,t])=>t&&!d.obs.includes(k+': ')).map(([k,t])=>k+': '+t)].filter(Boolean).join(' · ');
  const pe=cur&&ped(cur),dia=(id,v)=>{const e=$(id);return e&&e.value&&e.value!==ymd(v)?Math.min(new Date(e.value+'T12:00').getTime(),now()):0};
- if(pe){const a=dia('#f_fped',pe.creado),b=dia('#f_fent',pe.entregadoEn);if(a)d.creado=a;if(b){d.entregadoEn=b;if(pe.origen==='libro')d.creado=b}}
+ if(pe){const a=dia('#f_fped',pe.creado),b=dia('#f_fent',pe.entregadoEn);if(a)d.creado=a;if(b){d.entregadoEn=b;if(!a&&!fPed(pe))d.creado=b}}
  if($('#f_fecha')?.value)d.creado=new Date($('#f_fecha').value+'T12:00').getTime();if(!SZ.includes(est))return er('Indica si el envase es blanco o plateado.');
  if(!cur&&tmp.x&&est==='Mesón'&&!tmp.x.blanca&&!tmp.seguro){tmp.seguro=1;return er('En la foto no se distingue bien que la bolsa sea blanca. Mírala: si es plateada va al Refrigerador. Si es blanca, toca otra vez Registrar pedido.')}
  if(!norm(d.numero))return er('Falta el N° de pedido.');if(d.rut&&!rutOk(d.rut))return er('El RUT no calza con su dígito verificador. Corrígelo o déjalo vacío.');if(d.telefono&&!telOk(d.telefono))return er('El teléfono debe tener 9 dígitos.');
@@ -295,7 +301,7 @@ async function act(a){
  if(a==='close')return close();if(a==='relogin')return openLogin();if(a==='revOk')return saveRev();
  if(a==='respaldar'||a==='correo'){if(a==='correo'&&armed!==a){armed=a;return toast('Toca de nuevo para enviarlo a la farmacia')}toast('Generando el Excel…');const r=await hacer(()=>api('respaldar',a==='correo'));if(r){resp=r.respaldo;openCfg();toast(r.correo?'Excel actualizado y enviado':'Excel actualizado en Drive')}return}
  const p=ped(cur);if(mode!=='detail'||!p)return;const id=p.id;
- if(a==='edit')return openForm(p);
+ if(a==='edit')return openForm(p);if(a==='falta'){openForm(p);$('#f_p').checked=true;drawFalt();$('#f_bus').focus();return}
  if(a==='mover'){const n=p.estacion==='Mesón'?'Refrigerador':'Mesón';if(n==='Mesón'&&armed!==a){armed=a;return toast('¿Sale de la cadena de frío? Toca de nuevo para confirmar')}if(await accion(id,'mover',{estacion:n},'Ahora está en '+n))openDetail(id)}
  if(a==='ruta'&&await accion(id,'ruta',{courier:$('#dCou').value,repartidor:$('#dRep').value.trim()},'En ruta'))close();
  if(a==='avisado'&&await accion(id,'avisado'))openDetail(id);
@@ -333,7 +339,7 @@ async function barras(bm){const k=Math.min(1,1700/Math.max(bm.width,bm.height)),
   if(r){const inv=p=>{const u=(p.x-c.width/2)/k,v=(p.y-c.height/2)/k;return{x:u*Math.cos(a)+v*Math.sin(a)+bm.width/2,y:-u*Math.sin(a)+v*Math.cos(a)+bm.height/2}};return{t:r.text.trim(),a:inv(r.position.topLeft),b:inv(r.position.topRight)}}}
  if('BarcodeDetector'in window)try{const r=(await new BarcodeDetector({formats:['code_128']}).detect(bm))[0];if(r)return{t:r.rawValue.trim(),a:r.cornerPoints[0],b:r.cornerPoints[1]}}catch(e){}
  return null}
-const LIMPIA=s=>s.replace(/[^\p{L}' .-]/gu,' ').replace(/\s+/g,' ').replace(/^[\s.'-]+|[\s.'-]+$/g,'');
+const LIMPIA=s=>s.replace(/[^\p{L}' .-]/gu,' ').replace(/^\s*N[O0]M[BE8]RE\b/i,' ').replace(/(^|[\s'-])(\p{L})(\p{L}*)/gu,(m,a,b,c)=>a+b.toUpperCase()+c.toLowerCase()).replace(/\s+/g,' ').replace(/^[\s.'-]+|[\s.'-]+$/g,'');
 /* Reagrupa las palabras en renglones según su posición: el rótulo y su valor quedan juntos aunque estén en columnas */
 function renglones(D,U){const R=[];(D.blocks||[]).flatMap(q=>q.paragraphs).flatMap(q=>q.lines).flatMap(q=>q.words).filter(p=>p.text.trim()&&p.confidence>25).map(p=>({t:p.text,x:p.bbox.x0,X:p.bbox.x1,y:p.bbox.y0,Y:p.bbox.y1})).sort((a,b)=>a.x-b.x).forEach(p=>{
   let m=null,g=1e9;for(const f of R){const u=f.at(-1),s=Math.min(u.Y,p.Y)-Math.max(u.y,p.y),e=p.x-u.X;if(s>.5*Math.min(u.Y-u.y,p.Y-p.y)&&e>-U*.03&&e<U*.7&&e<g){m=f;g=e}}m?m.push(p):R.push([p])});
@@ -378,7 +384,24 @@ async function leerEtq(file){const w=await prepLector(),bm=await createImageBitm
  d.direccion=dir||'';if(dir!==null){if(d.tipo==='retiro')d.dudas.push('tipo');d.tipo='despacho';d.dudas.push('direccion')}
  if(!d.tipo)d.dudas.push('tipo');if(!d.fecha)d.dudas.push('fecha');
  d.blanca=!!b&&esBlanca(c,U);d.img=c.toDataURL('image/jpeg',.8);if(b){const[s,y]=lienzo(U*1.1,U*.5);y.drawImage(c,U*2.3,U*.12,U*1.1,U*.5,0,0,U*1.1,U*.5);d.logo=s.toDataURL('image/jpeg',.85)};return d}
-const simb=s=>String(s||'').split('; ').filter(Boolean);
+const FP='Producto faltante (P)',simb=s=>String(s||'').split('; ').filter(Boolean).map(x=>x==='Pendiente (P)'?FP:x),conP=p=>simb(p.simbolos).includes(FP);
+/* ---------- producto faltante: SKU desde la app de inventario ---------- */
+const falt=s=>String(s||'').split('; ').map(x=>/^(\d+) × (\d+)$/.exec(x)).filter(Boolean).map(m=>({sku:m[1],cant:+m[2]})),PR=new Map();let stAl=0,fN=0,fT;
+const ddmm=t=>ymd(t).split('-').reverse().join('-');
+const guardaPR=r=>{stAl=r.al||stAl;r.productos.forEach(x=>PR.set(x.sku,x));return r.productos};
+async function nombres(L){const k=L.map(x=>x.sku).filter(s=>!PR.has(s));if(k.length)guardaPR(await api('productos',k))}
+const stk=x=>x.controlado?'Controlado: consulta al QF':x.stock?`${x.stock} en stock${stAl?' al '+ddmm(stAl):''}`:`Sin stock${stAl?' al '+ddmm(stAl):''}`;
+const faltH=L=>L.map(x=>{const n=PR.get(x.sku);return`<div class="li"><div><b>${x.cant} × ${esc(n?.nombre||'SKU '+x.sku)}</b><br><span class="sub">SKU ${esc(x.sku)}${n?' · '+esc(stk(n)):''}</span></div></div>`}).join('');
+function drawFalt(){const e=$('#fLis');if(!e)return;$('#fFal').hidden=!$('#f_p').checked;
+ e.innerHTML=tmp.falt.length?tmp.falt.map((x,i)=>{const n=PR.get(x.sku);return`<div class="li"><div><b>${esc(n?.nombre||'SKU '+x.sku)}</b><br><span class="sub">SKU ${esc(x.sku)}${n?' · '+esc(stk(n)):''}</span></div><div class="cant"><button type="button" class="btn" data-fq="${i},-1" aria-label="${x.cant>1?'Quitar uno':'Quitar producto'}">${x.cant>1?'−':'×'}</button><b>${x.cant}</b><button type="button" class="btn" data-fq="${i},1" aria-label="Agregar uno">+</button></div></div>`}).join(''):'<p class="note">Puedes guardar sin indicar el producto y agregarlo después.</p>'}
+const masFalt=s=>{const y=tmp.falt.find(x=>x.sku===s);if(y)y.cant++;else tmp.falt.push({sku:s,cant:1});$('#f_bus').value='';$('#fRes').innerHTML='';fN++;drawFalt()};
+async function buscaFalt(ya){const q=$('#f_bus')?.value.trim()||'',my=++fN,out=(L,m)=>{if(my!==fN||!$('#fRes'))return 0;$('#fRes').innerHTML=L.map(x=>`<button type="button" class="res" data-fadd="${esc(x.sku)}"><b>${esc(x.nombre)}</b><span class="sub">SKU ${esc(x.sku)} · ${esc(stk(x))}</span></button>`).join('')+(m?`<p class="note">${m}</p>`:'');return 1};
+ if(q.length<3)return out([],'');out([],'Buscando…');
+ try{const r=await api('productos',q),L=guardaPR(r);if(my!==fN)return;if(r.exacto&&ya)return masFalt(L[0].sku);
+  if(/^\d+$/.test(q))return out(L,L.length?'':/^\d{3,9}$/.test(q)?`No encontré ese código. <button type="button" class="btn" data-fadd="${esc(q)}">Agregar SKU ${esc(q)} igual</button>`:'No encontré ese código de barras.');
+  if(L.length>=25)return out(L,'Hay más resultados: escribe otra palabra.');if(!out(L,'Buscando también productos sin stock…'))return;
+  const T=guardaPR(await api('productos',q,true));out(T,T.length?T.length>=25?'Hay más resultados: escribe otra palabra.':'':'No encontré ese producto. Prueba con el SKU o con otra palabra.')}
+ catch(e){out([],esc(e.message))}}
 async function subirEtq(file){if(!file||busy)return;const my=++job;sheet('wait',head('Leyendo la etiqueta','La primera vez demora un poco más.')+'<div class="prog"><i></i></div>');let d;
  try{d=await leerEtq(file)}catch(e){if(my===job&&mode==='wait')sheet('msg',head('No pude leer la etiqueta','Toma otra foto o escribe los datos.')+'<div class="row"><button class="btn p" data-etq>Tomar otra foto</button><button class="btn" data-man>Escribir a mano</button></div>');return}
  if(my!==job||mode!=='wait')return;
@@ -487,6 +510,8 @@ $('#sheet').addEventListener('click',e=>{const g=s=>e.target.closest(s);let b;
  if(b=g('[data-op]')){$$('[data-op]').forEach(x=>x.classList.toggle('on',x===b));$('#lPin').focus();return}
  if(b=g('[data-fec]')){const i=+b.closest('[data-r]').dataset.r;rv.rows[i].fecha=b.dataset.fec;reRow(i);return}
  if(b=g('[data-est]')){est=b.dataset.est;$$('[data-est]').forEach(x=>x.classList.toggle('on',x===b));return}
+ if(b=g('[data-fadd]'))return masFalt(b.dataset.fadd);
+ if(b=g('[data-fq]')){const[i,k]=b.dataset.fq.split(',').map(Number),x=tmp.falt[i];x.cant=Math.min(999,x.cant+k);if(x.cant<1)tmp.falt.splice(i,1);drawFalt();return}
  if(g('[data-etq]')){close();return pideEtq()}
  if(b=g('[data-man]'))return openForm(null,{numero:b.dataset.man||'',tipo:'retiro',bultos:1,receta:'No'});
  if(b=g('[data-again]')){close();$('#fBook').click();return}
@@ -497,7 +522,9 @@ $('#sheet').addEventListener('click',e=>{const g=s=>e.target.closest(s);let b;
  if(b=g('[data-q] button')){const w=b.parentElement,v=b.dataset.v==='1';tmp.m[w.dataset.q]=v;w.children[0].className=v?'y':'';w.children[1].className=v?'':'n';const n=Object.keys(tmp.m).length;$('#aGo').disabled=false;$('#aGo').textContent='Cerrar arqueo · '+n+' revisado'+(n>1?'s':'');return}
  if(b=g('[data-l]')){const l=b.dataset.l;if(l==='all'){$$('[data-sel]').forEach(x=>x.checked=true);loteBar()}if(l==='go')loteGo();if(l==='arq')arqGo();if(l==='cfg')cfgGo();if(l==='scan'){const s=loteSel();scan(x=>{openLote(s);marca(x)},'Escanear para el lote')}return}
  if(b=g('[data-a]'))act(b.dataset.a)});
-$('#sheet').addEventListener('change',e=>{const t=e.target;if(t.id==='f_direccion'&&t.value.trim())$('#f_tipo').value='despacho';if(t.matches('[data-sel]'))return loteBar();if(!rv)return;const r=t.closest('[data-r]');if(!r)return;const i=+r.dataset.r,f=rv.rows[i];
+$('#sheet').addEventListener('input',e=>{if(e.target.id==='f_bus'){clearTimeout(fT);fT=setTimeout(buscaFalt,450)}});
+$('#sheet').addEventListener('keydown',e=>{if(e.target.id==='f_bus'&&e.key==='Enter'){e.preventDefault();clearTimeout(fT);buscaFalt(true)}});
+$('#sheet').addEventListener('change',e=>{const t=e.target;if(t.id==='f_p')drawFalt();if(t.id==='f_direccion'&&t.value.trim())$('#f_tipo').value='despacho';if(t.matches('[data-sel]'))return loteBar();if(!rv)return;const r=t.closest('[data-r]');if(!r)return;const i=+r.dataset.r,f=rv.rows[i];
  if(t.matches('[data-ok]'))f.ok=t.checked;else if(t.dataset.k){f[t.dataset.k]=t.value.trim();if(t.dataset.k!=='acc')f.dudas=f.dudas.filter(d=>d!==t.dataset.k);if(t.dataset.k==='numero')f.acc=accDef(f)}
  if(t.dataset.k==='numero'||t.dataset.k==='acc')rv.rows.forEach((x,j)=>{if(j!==i)$(`[data-r="${j}"]`)?.classList.toggle('pend',pend(x))});
  setTimeout(()=>{if(!rv)return;const el=document.activeElement,id=el?.id,own=$(`[data-r="${i}"]`)?.contains(el);reRow(i);if(own&&id)document.getElementById(id)?.focus()},0)});
