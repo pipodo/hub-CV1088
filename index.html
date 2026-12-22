@@ -115,7 +115,7 @@ label.ck{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15p
 .rr.pend{border-color:var(--red)}.rr.off{opacity:.55}.rr .f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .dud{border-color:var(--red);border-width:2.5px}
 .etq{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px;margin-bottom:14px;align-items:start}.etq img{width:100%;border-radius:8px;border:1.5px solid var(--ln);display:block}
-.tira{display:block;width:100%;border-radius:6px;border:1.5px solid var(--ln);margin-bottom:8px}.two small{display:block;font-size:14px;font-weight:500}.rv.solo{grid-template-columns:minmax(0,1fr)}.rv.solo .pic{position:static}
+.cmp{display:grid;gap:8px;border:2px solid var(--blue);border-radius:8px;padding:12px}.cmp .tira{margin:0}.tira{display:block;width:100%;border-radius:6px;border:1.5px solid var(--ln);margin-bottom:8px}.two small{display:block;font-size:14px;font-weight:500}.rv.solo{grid-template-columns:minmax(0,1fr)}.rv.solo .pic{position:static}
 .res{display:grid;gap:2px;width:100%;text-align:left;padding:10px 12px;margin-top:6px;min-height:46px;border:1.5px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--ink)}.cant{display:flex;align-items:center;gap:10px;flex:none}.cant .btn{min-width:46px;padding:0}#fFal>div{margin-top:8px}
 #cam{width:100%;min-height:240px;border-radius:8px;overflow:hidden;background:#000}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;font-weight:600;z-index:30;width:max-content;max-width:90vw}
@@ -241,7 +241,8 @@ const head=(t,s,nx)=>`<div class="sh"><div><h2>${t}</h2>${s?`<p>${s}</p>`:''}</d
 function sheet(m,h,wide){mode=m;armed='';$('#sheet').className='sheet'+(wide?' wide':'');$('#sheet').innerHTML=h;$('#ov').hidden=false;$('#ov').scrollTop=0;document.body.style.overflow='hidden'}
 function close(){job++;stopCam();if(rv?.url)URL.revokeObjectURL(rv.url);rv=null;mode=cur=null;$('#ov').hidden=true;document.body.style.overflow=''}
 const opt=(L,v)=>L.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
-const envase=s=>`<p class="note" style="margin-bottom:6px"><b>¿Cómo es el envase?</b> Es obligatorio responder.</p>`+dos(s).replace('>Mesón<','>Bolsa blanca<small>va al Mesón</small><').replace('>Refrigerador<','>Plateado o con copo ❄<small>va al Refrigerador</small><');
+const BOL={Refrigerador:'bolsa plateada',Mesón:'bolsa blanca de Cruz Verde'};
+const envase=(s,b)=>`<p class="note" style="margin-bottom:6px"><b>¿Cómo es el envase?</b> ${b?.e?`En la foto parece <b>${BOL[b.e]}</b>, así que va al ${b.e==='Mesón'?'Mesón':'Refrigerador'}. Si no es así, cámbialo.`:b?'No distingo la bolsa en la foto: mírala y elige.':'Es obligatorio responder.'}</p>`+dos(s).replace('>Mesón<','>Bolsa blanca<small>va al Mesón</small><').replace('>Refrigerador<','>Plateado o con copo ❄<small>va al Refrigerador</small><');
 const dos=s=>`<div class="two">${SZ.map(x=>`<button type="button" data-est="${x}" class="${x===s?'on':''}">${x}</button>`).join('')}</div>`;
 
 async function openLogin(){
@@ -287,7 +288,7 @@ const FF=[['numero','N° de pedido*'],['cliente','Nombre del cliente'],['rut','R
 function openForm(p,v,dudas,org,x,fch){v=v||p||{tipo:'retiro',bultos:1,receta:'No'};dudas=dudas||[];est=(v.estacion||(p?'Mesón':'')).trim();tmp={org:org||'manual',x};const S=simb(v.simbolos),dd=k=>dudas.includes(k)?' class="dud"':'';
  sheet('form',`<form id="frm">${head(p?'Editar '+esc(p.numero):'Nuevo pedido',dudas.length?'Revisa los campos en rojo: la lectura no es segura.':x?'Compara los datos con la foto.':'')}
  ${x?`<div class="etq">${x.logo?`<img src="${x.logo}" alt="Símbolos junto al logo">`:''}<img src="${x.img}" alt="Etiqueta"></div>`:''}
- ${p?'<p class="note" style="margin-bottom:6px">¿Dónde queda?</p>'+dos(est):envase(est)}
+ ${p?'<p class="note" style="margin-bottom:6px">¿Dónde queda?</p>'+dos(est):envase(est,x?.bolsa)}
  <label class="ck" style="margin-bottom:12px"><input type="checkbox" id="f_p"${S.includes(FP)?' checked':''}> Trae una P: faltó un producto</label>
  <div class="boxx" id="fFal" hidden><h3>¿Qué producto faltó?</h3><label>SKU, código de barras o nombre<input id="f_bus" autocomplete="off" placeholder="Ej: 205059 o agua termal"></label><div id="fRes"></div><div id="fLis"></div></div>
  <div class="fg">${FF.map(([k,l])=>`<label>${l}<input id="f_${k}" class="${dudas.includes(k)?'dud':''}" value="${esc(v[k]??'')}" autocomplete="off"${k==='bultos'||k==='telefono'?' inputmode="numeric"':''}${p&&k==='numero'?' readonly':''}></label>`).join('')}
@@ -304,11 +305,12 @@ async function submitForm(){const d={estacion:est,origen:tmp.org},er=m=>$('#fErr
  const pe=cur&&ped(cur),dia=(id,v)=>{const e=$(id);return e&&e.value&&(e.value!==ymd(v)||(id==='#f_fped'&&sinF(pe)))?Math.min(new Date(e.value+'T12:00').getTime(),now()):0};
  if(pe){const a=dia('#f_fped',pe.creado),b=dia('#f_fent',pe.entregadoEn);if(a)d.creado=a;if(b){d.entregadoEn=b;if(!a&&!fPed(pe))d.creado=b}}
  if($('#f_fecha')?.value)d.creado=new Date($('#f_fecha').value+'T12:00').getTime();if(!SZ.includes(est))return er('Indica si el envase es blanco o plateado.');
- if(!cur&&tmp.x&&est==='Mesón'&&!tmp.x.blanca&&!tmp.seguro){tmp.seguro=1;return er('En la foto no se distingue bien que la bolsa sea blanca. Mírala: si es plateada va al Refrigerador. Si es blanca, toca otra vez Registrar pedido.')}
+ const bo=!cur&&tmp.x?.bolsa;if(bo&&!tmp.seguro&&(bo.e?bo.e!==est:est==='Mesón')){tmp.seguro=1;return er(bo.e?`En la foto parece ${BOL[bo.e]}. Mírala: la plateada va al Refrigerador y la blanca al Mesón. Si estás seguro, toca otra vez Registrar pedido.`:'En la foto no se distingue bien que la bolsa sea blanca. Mírala: si es plateada va al Refrigerador. Si es blanca, toca otra vez Registrar pedido.')}
  if(!norm(d.numero))return er('Falta el N° de pedido.');
  if(tmp.x&&!tmp.falOk){const F=[!d.cliente&&'el nombre',!d.telefono&&'el teléfono',!($('#f_fecha')||$('#f_fped'))?.value&&'la fecha',d.tipo==='despacho'&&!d.direccion&&'la dirección del cliente'].filter(Boolean);if(F.length){tmp.falOk=1;return er('Falta '+F.join(' y ')+'. Cópialo mirando la foto. Si la etiqueta no lo trae, toca el botón otra vez.')}}if(d.rut&&!rutOk(d.rut))return er('El RUT no calza con su dígito verificador. Corrígelo o déjalo vacío.');if(d.telefono&&!telOk(d.telefono))return er('El teléfono debe tener 9 dígitos.');
- if(cur){const id=cur;if(await accion(id,'editar',d))openDetail(id);return}
- const r=await hacer(()=>api('crear',[d]));if(!r)return;if(r.duplicados.length)return er('Ese N° de pedido ya está registrado.');
+ if(cur){const id=cur,u=tmp.x?.img;if(await accion(id,'editar',d)){if(u)mandaEtq(id,u);openDetail(id)}return}
+ if(tmp.x)try{d.foto=await chica(tmp.x.img)}catch(e){}
+ const r=await hacer(()=>api('crear',[d]));if(!r)return;if(bo&&!r.duplicados.length)aprende(bo.r,est);if(r.duplicados.length)return er('Ese N° de pedido ya está registrado.');
  if(tmp.org==='etiqueta')return sheet('msg',head('Pedido '+esc(d.numero)+' guardado','Déjalo en el '+esc(d.estacion.toLowerCase())+'.')+'<div class="row"><button class="btn p" data-etq>Fotografiar otra etiqueta</button><button class="btn" data-a="close">Listo</button></div>');close();toast(`Pedido ${d.numero} en ${d.estacion}`)}
 async function act(a){
  if(a==='close')return close();if(a==='relogin')return openLogin();if(a==='revOk')return saveRev();
@@ -337,7 +339,7 @@ async function scan(cb,t){await stopCam();const g=camGen;sheet('scan',head(t||'E
  catch(e){if($('#cErr'))$('#cErr').textContent='No pude abrir la cámara. En Chrome, toca el candado junto a la dirección y permite la cámara.'}}
 function codigo(x){const p=items().find(y=>norm(y.numero)===norm(x));if(p)return openDetail(p.id);sheet('msg',head(esc(x.slice(0,60))+' no está registrado','Fotografía la etiqueta completa para traer el nombre, el teléfono y la dirección.')+'<div class="row"><button class="btn p" data-etq>Fotografiar etiqueta</button><button class="btn" data-man="'+esc(x.slice(0,60))+'">Escribir a mano</button></div>')}
 
-/* ---------- etiqueta: foto → datos, todo dentro de la tablet (la foto no se sube ni se guarda) ---------- */
+/* ---------- etiqueta: foto → datos, todo dentro de la tablet. Al registrar, una copia chica de la foto queda en la carpeta privada para compararla con el libro ---------- */
 const CDN='https://cdn.jsdelivr.net/npm/',ZX=CDN+'zxing-wasm@3.1.9/dist/';
 const carga=u=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${u}"]`)?.dataset.ok)return ok();const s=document.createElement('script');s.src=u;s.onload=()=>{s.dataset.ok=1;ok()};s.onerror=()=>{s.remove();ko(new Error('Sin internet'))};document.head.append(s)});
 let lector=null;
@@ -372,11 +374,12 @@ function nom(s){return LIMPIA(String(s||'')).split(' ').map(w=>{if(enNOM(w))retu
  for(let k=0;k<1<<I.length;k++){const a=[...w];I.forEach((j,b)=>a[j]=k>>b&1?'i':'l');const v=a.join('');if(enNOM(v))V.add(v)}return V.size===1?[...V][0]:w}).join(' ')}
 /* Etiquetas ingresadas antes de esta versión: se muestran con el nombre ordenado. Al editarlas queda guardado */
 const arregla=p=>{if(p.origen==='etiqueta'&&p.cliente&&p.ultimaEn<1797786000000)p.cliente=nom(p.cliente);return p};
+const nomOk=s=>String(s||'').split(' ').filter(w=>w.length>2).length>1;
 function datosEtq(txt,cod){const d={numero:cod||'',cliente:'',telefono:'',fecha:'',dudas:[]},L=txt.split('\n').map(s=>s.trim()).filter(Boolean);
  if(!cod){const n=(txt.replace(/[ ]/g,'').match(/[C(0OG]2\d{7}(?!\d)/g)||[]).map(s=>'C'+s.slice(1));d.numero=n[0]||'';if(!(n.length>1&&n.every(x=>x===n[0])))d.dudas.push('numero')}
  const i=L.findIndex(s=>/N[O0]M[BE8]RE|CL[I1l]ENTE/i.test(s)&&!/TEL|F[O0]N[O0]/i.test(s));
  if(i>=0){d.cliente=LIMPIA(L[i].replace(/^.*?CL[I1l]E[NM]TE\s*[:;.]*/i,''));if(d.cliente.length<3)for(const s of L.slice(i+1,i+3))if(!/CL[I1l]ENTE|TEL|56|T[EÉ]CN|\d/i.test(s)){d.cliente=LIMPIA(s);break}}
- d.cliente=nom(d.cliente);if(d.cliente.length<3||d.cliente.split(' ').some(w=>w.length===1&&!/^[yeYE]$/.test(w))||!/ /.test(d.cliente))d.dudas.push('cliente');
+ d.cliente=nom(d.cliente);if(d.cliente.length<3||d.cliente.split(' ').some(w=>w.length===1&&!/^[yeYE]$/.test(w))||!nomOk(d.cliente))d.dudas.push('cliente');
  const f=/5\s?6\W{0,3}\s?((?:\d\s?){9})(?!\d)/.exec(txt);if(f)d.telefono=f[1].replace(/\s/g,'');else{d.dudas.push('telefono');const t=L.find(s=>/T[EÉ]L[EÉ]?F|F[O0]N[O0]\s+CL/i.test(s));if(t)d.telefono=t.replace(/^.*?(CL[I1l]E[NM]TE|F[O0]N[O0])/i,'').replace(/\D/g,'').replace(/^56/,'').slice(0,9)}
  const m=/(\d\d)\s?[\/7I|]\s?(\d\d)\s?[\/7I|]\s?(20\d\d)/.exec(txt);if(m){const f=`${m[3]}-${m[2]}-${m[1]}`,t=Date.parse(f+'T12:00');if(Math.abs(t-now())<120*DAY)d.fecha=f}
  return d}
@@ -387,24 +390,46 @@ function cajaNegra(c,U){const X=Math.round(U*.15),Y=Math.round(U*.02),w=Math.rou
  const R=[];for(let y=0;y<h;y++){let i=0;for(let x=0;x<=w;x++){if(x<w&&g[y*w+x]<um)i++;else{if(i>U*.13&&i<U*.27)R.push([y,x-i,x]);i=0}}}
  let best=null;for(const[y,a,b]of R){const C=R.filter(r=>r[0]>=y&&r[0]<y+U*.16&&Math.abs(r[1]-a)<U*.025&&Math.abs(r[2]-b)<U*.025),e=Math.max(...C.map(r=>r[0]))-y;if(e>U*.06&&(!best||C.length>best.n))best={n:C.length,x:X+a,y:Y+y,w:b-a,h:e+1}}
  return best}
-/* ¿La bolsa se ve claramente blanca? Compara lo que rodea la etiqueta con el papel de la propia etiqueta, que tiene la misma luz */
-function esBlanca(c,U){const D=(x,y,w,h)=>c.getContext('2d').getImageData(Math.round(U*1.15+x*U),Math.round(U*1.15+y*U),Math.round(w*U),Math.round(h*U)).data,lum=(d,i)=>d[i]*.3+d[i+1]*.6+d[i+2]*.1;
- const q=D(.25,-.72,.45,.12),P=[];for(let i=0;i<q.length;i+=16)P.push(lum(q,i));P.sort((a,b)=>a-b);const papel=P[P.length*.8|0]||1;let n=0,b=0,v=0;
- for(const z of[[-.9,.52,2.9,.06],[-1.12,-.9,.08,1.3],[2.16,-.6,.08,1]]){const d=D(...z);for(let i=0;i<d.length;i+=16){if(d[i]>251&&d[i+1]>251&&d[i+2]>251)continue;n++;const M=Math.max(d[i],d[i+1],d[i+2]),m=Math.min(d[i],d[i+1],d[i+2]);if(d[i+1]>d[i]*1.35&&d[i+1]>d[i+2]*1.25)v++;else if(lum(d,i)>papel*.8&&(M-m)<M*.16)b++}}
- return n>300&&b/n>.55&&v/n<.4}
+/* Rasgos del envase alrededor de la etiqueta. El plateado es arrugado y brilla; la bolsa blanca es lisa, clara y trae el logo verde de Cruz Verde */
+function rasgos(bm,b){const S=100;let s,e,f,c,x,M=null;
+ if(b){const W=Math.hypot(b.b.x-b.a.x,b.b.y-b.a.y),ux=(b.b.x-b.a.x)/W,uy=(b.b.y-b.a.y)/W;s=S/W;const X0=1.9,Y0=1.9;[c,x]=lienzo(S*5,S*3.6);
+  x.fillStyle='#f0f';x.fillRect(0,0,c.width,c.height);e=S*X0-s*(ux*b.a.x+uy*b.a.y);f=S*Y0-s*(-uy*b.a.x+ux*b.a.y);x.setTransform(s*ux,-s*uy,s*uy,s*ux,e,f);x.drawImage(bm,0,0);x.setTransform(1,0,0,1,0,0);
+  M=(i,j)=>{const u=i/S-X0,v=j/S-Y0;return u>-1.08&&u<2.32&&v>-1.12&&v<.78}}
+ else{s=Math.min(1,520/Math.max(bm.width,bm.height));[c,x]=lienzo(bm.width*s,bm.height*s);x.drawImage(bm,0,0,c.width,c.height)}
+ const w=c.width,h=c.height,D=x.getImageData(0,0,w,h).data,L=new Float32Array(w*h),ok=new Uint8Array(w*h);
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i,r=D[k*4],g=D[k*4+1],bb=D[k*4+2];L[k]=.3*r+.59*g+.11*bb;
+  ok[k]=!(r>230&&g<40&&bb>230)&&!(M&&M(i,j))&&!(r>bb+35&&r>g+12&&g>bb&&r>90)}  // fuera de la foto, la etiqueta y la piel de la mano no cuentan
+ const G=[],Lu=[],Sa=[];let n=0,ve=0,br=0;
+ for(let j=2;j<h-2;j++)for(let i=2;i<w-2;i++){const k=j*w+i;if(!ok[k]||!ok[k-2]||!ok[k+2]||!ok[k-2*w]||!ok[k+2*w])continue;n++;
+  G.push(Math.abs(L[k+1]-L[k-1])+Math.abs(L[k+w]-L[k-w]));Lu.push(L[k]);const r=D[k*4],g=D[k*4+1],bb=D[k*4+2],mx=Math.max(r,g,bb),mn=Math.min(r,g,bb);Sa.push(mx?(mx-mn)/mx:0);
+  if(g>r*1.25&&g>bb*1.15&&mx-mn>35)ve++}
+ if(n<800)return null;const q=(A,p)=>{A.sort((a,b)=>a-b);return A[Math.min(A.length-1,A.length*p|0)]},lm=q(Lu.slice(),.5)+8;
+ for(const v of Lu)if(v>lm*1.35)br++;
+ return{tex:q(G,.5)/lm*100,tex8:q(G,.8)/lm*100,cont:(q(Lu.slice(),.9)-q(Lu,.1))/lm*100,sat:q(Sa,.5)*100,verde:ve/n*100,brillo:br/n*100,n,lum:lm}}
+/* Bolsas de referencia fotografiadas el 22-12-2026 (plateada, blanca Cruz Verde.com y blanca Productos Más). Cada tablet suma las que el equipo confirma */
+const SEM=[[33,74,20,9],[30,68,18,10],[31,67,16,11],[2,5,0,2.4],[2,6,0,2.7],[1.8,10,0,2],[2.5,5.4,0,3.7],[1.7,7.7,0,1.9],[1.8,4.9,0,2.8],[3.7,8,0,6]].map((v,i)=>({r:{tex:v[0],tex8:v[1],brillo:v[2],sat:v[3]},e:i<3?'Refrigerador':'Mesón'}));
+const vec=r=>[Math.log1p(r.tex)*2,Math.log1p(r.tex8),r.brillo/8,r.sat/6];
+function bolsa(r){if(!r)return{e:'',r:null};const v=vec(r),N=[...SEM,...(LS.g('bolsas')||[])].map(m=>({e:m.e,d:Math.hypot(...vec(m.r).map((x,i)=>x-v[i]))})).sort((a,b)=>a.d-b.d).slice(0,5);
+ let f=0,t=0;for(const m of N){const w=1/(m.d+.25);t+=w;if(m.e==='Refrigerador')f+=w}const p=f/t;
+ const pl=r.tex>8||r.brillo>5;  // arrugada o brillante: nunca se sugiere blanca, aunque alguna vez se haya confirmado así por error
+ return{r,p,e:N[0].d>2.5?'':p>.8||(pl&&p>.5)?'Refrigerador':p<.2&&!pl?'Mesón':''}}  // lejos de todo lo conocido, o votos divididos: hay que preguntar
+const aprende=(r,e)=>{if(!r||!SZ.includes(e))return;const L=LS.g('bolsas')||[];L.push({r:{tex:r.tex,tex8:r.tex8,brillo:r.brillo,sat:r.sat},e});LS.s('bolsas',L.slice(-300))};
 async function leerEtq(file){const w=await prepLector(),bm=await createImageBitmap(file),b=await barras(bm),U=640;let c,x;
  if(b){const W=Math.hypot(b.b.x-b.a.x,b.b.y-b.a.y),an=Math.atan2(b.b.y-b.a.y,b.b.x-b.a.x),e=U/W;[c,x]=lienzo(U*3.4,U*1.75);x.translate(U*1.15,U*1.15);x.rotate(-an);x.scale(e,e);x.drawImage(bm,-b.a.x,-b.a.y)}
  else{const k=Math.min(1,2400/Math.max(bm.width,bm.height));[c,x]=lienzo(bm.width*k,bm.height*k);x.drawImage(bm,0,0,c.width,c.height)}
- bm.close?.();const rd=(await w.recognize(c,{rotateAuto:!b},{text:true,blocks:true})).data,rg=renglones(rd,U),txt=rg.map(r=>r.t).join('\n'),d=datosEtq(txt,b?.t),d0=datosEtq(rd.text,b?.t),dir=direccion(rg,U);
+ const bo=bolsa(rasgos(bm,b)),q=b&&cajaNegra(c,U);bm.close?.();
+ if(b&&bo.r?.tex>8){x.setTransform(1,0,0,1,0,0);x.fillStyle='#fff';x.fillRect(0,0,U*.18,c.height);x.fillRect(U*3.36,0,U,c.height);x.fillRect(0,0,c.width,U*.1)} // bolsa arrugada: se tapa lo que rodea la etiqueta para que no se lea como texto
+ const rd=(await w.recognize(c,{rotateAuto:!b},{text:true,blocks:true})).data,rg=renglones(rd,U),txt=rg.map(r=>r.t).join('\n'),d=datosEtq(txt,b?.t),d0=datosEtq(rd.text,b?.t),dir=direccion(rg,U);
  ['numero','cliente','telefono','fecha'].forEach(k=>{if((!d[k]||d.dudas.includes(k))&&d0[k]&&!d0.dudas.includes(k)){d[k]=d0[k];d.dudas=d.dudas.filter(x=>x!==k)}});d.barra=!!b;d.tipo='';
- const q=b&&cajaNegra(c,U),sub=async(x0,y0,w0,h0,inv)=>{const[s,y]=lienzo(w0*2+40,h0*2+40);if(inv)y.filter='invert(1)';y.drawImage(c,x0,y0,w0,h0,20,20,w0*2,h0*2);return(await w.recognize(s)).data.text};
+ const sub=async(x0,y0,w0,h0,inv)=>{const[s,y]=lienzo(w0*2+40,h0*2+40);if(inv)y.filter='invert(1)';y.drawImage(c,x0,y0,w0,h0,20,20,w0*2,h0*2);return(await w.recognize(s)).data.text};
  if(q){const m=q.h*.07;if(/RET|RE|ET/.test(await sub(q.x+m,q.y+m,q.w-2*m,q.h-2*m,1)))d.tipo='retiro';
   for(const z of[-.07,.22])if(!d.fecha)d.fecha=datosEtq(await sub(q.x+q.w+m,q.y-q.h*z,q.w*2.3,q.h*(1+2*z)),'x').fecha}
  else if(/\bRET\b/.test(txt))d.tipo='retiro';
+ if(b&&!nomOk(d.cliente)){const n=nom((await sub(U*1.22,U*.56,U*1.9,U*.13)).replace(/\n/g,' '));if(nomOk(n))d.cliente=n}
  if(!b&&!d.dudas.includes('cliente'))d.dudas.push('cliente');
  d.direccion=dir||'';if(dir!==null){if(d.tipo==='retiro')d.dudas.push('tipo');d.tipo='despacho';d.dudas.push('direccion')}
  if(!d.tipo)d.dudas.push('tipo');if(!d.fecha)d.dudas.push('fecha');
- d.blanca=!!b&&esBlanca(c,U);d.img=c.toDataURL('image/jpeg',.8);if(b){const[s,y]=lienzo(U*1.1,U*.5);y.drawImage(c,U*2.3,U*.12,U*1.1,U*.5,0,0,U*1.1,U*.5);d.logo=s.toDataURL('image/jpeg',.85)};return d}
+ d.bolsa=bo;d.img=c.toDataURL('image/jpeg',.8);if(b){const[s,y]=lienzo(U*1.1,U*.5);y.drawImage(c,U*2.3,U*.12,U*1.1,U*.5,0,0,U*1.1,U*.5);d.logo=s.toDataURL('image/jpeg',.85)};return d}
 const FP='Producto faltante (P)',simb=s=>String(s||'').split('; ').filter(Boolean).map(x=>x==='Pendiente (P)'?FP:x),conP=p=>simb(p.simbolos).includes(FP);
 /* ---------- producto faltante: SKU desde la app de inventario ---------- */
 const falt=s=>String(s||'').split('; ').map(x=>/^(\d+) × (\d+)$/.exec(x)).filter(Boolean).map(m=>({sku:m[1],cant:+m[2]})),PR=new Map();let stAl=0,fN=0,fT;
@@ -426,10 +451,14 @@ async function buscaFalt(ya){const q=$('#f_bus')?.value.trim()||'',my=++fN,out=(
 async function subirEtq(file){if(!file||busy)return;const my=++job;sheet('wait',head('Leyendo la etiqueta','La primera vez demora un poco más.')+'<div class="prog"><i></i></div>');let d;
  try{d=await leerEtq(file)}catch(e){if(my===job&&mode==='wait')sheet('msg',head('No pude leer la etiqueta','Toma otra foto o escribe los datos.')+'<div class="row"><button class="btn p" data-etq>Tomar otra foto</button><button class="btn" data-man>Escribir a mano</button></div>');return}
  if(my!==job||mode!=='wait')return;
- const p=d.numero&&items().find(y=>norm(y.numero)===norm(d.numero)),x={img:d.img,logo:d.logo,fecha:d.fecha,blanca:d.blanca};
- if(p&&!(activo(p)&&falE(p).length)){openDetail(p.id);return toast(p.estado==='entregado'?'Ojo: este pedido ya figura entregado':'Este pedido ya estaba registrado')}
+ const p=d.numero&&items().find(y=>norm(y.numero)===norm(d.numero)),x={img:d.img,logo:d.logo,fecha:d.fecha,bolsa:d.bolsa};
+ if(p&&!(activo(p)&&falE(p).length)){if(activo(p))mandaEtq(p.id,d.img);openDetail(p.id);return toast(p.estado==='entregado'?'Ojo: este pedido ya figura entregado':'Este pedido ya estaba registrado')}
  if(p){openForm(p,{...p,cliente:p.cliente||d.cliente,telefono:p.telefono||d.telefono,direccion:p.direccion||d.direccion,tipo:d.tipo||p.tipo},d.dudas.filter(k=>k==='fecha'?sinF(p):!p[k]),'',x,sinF(p)&&d.fecha);return toast('Ya estaba registrado: completé los datos que faltaban')}
- openForm(null,{numero:d.numero,cliente:d.cliente,telefono:d.telefono,direccion:d.direccion,tipo:d.tipo||'retiro',bultos:1,receta:'No',estacion:' '},d.dudas,'etiqueta',x)}
+ openForm(null,{numero:d.numero,cliente:d.cliente,telefono:d.telefono,direccion:d.direccion,tipo:d.tipo||'retiro',bultos:1,receta:'No',estacion:d.bolsa?.e||' '},d.dudas,'etiqueta',x)}
+
+const chica=async(u,w=1100)=>{const m=new Image;m.src=u;await m.decode();const k=Math.min(1,w/m.width),[c,x]=lienzo(m.width*k,m.height*k);x.drawImage(m,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.72).split(',')[1]};
+const ETQ=new Map(); // foto de etiqueta por pedido: data URL, '' si no hay
+const mandaEtq=async(id,u)=>{try{const b=await chica(u);await api('fotoEtq',id,b);ETQ.set(id,'data:image/jpeg;base64,'+b)}catch(e){}};
 
 /* ---------- libro: foto → Claude → revisión ---------- */
 async function achicar(file){const bm=await createImageBitmap(file),k=Math.min(1,3000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close?.();return c.toDataURL('image/jpeg',.85).split(',')[1]}
@@ -457,36 +486,46 @@ const dm=s=>s.slice(8)+'-'+s.slice(5,7);
 function tira(bm,q){const A=q[0],B=q[1],D=q[3],w=1200,bw=bm.width,bh=bm.height,ax=A[0]*bw,ay=A[1]*bh,ux=B[0]*bw-ax,uy=B[1]*bh-ay,vx=D[0]*bw-ax,vy=D[1]*bh-ay,L=Math.hypot(ux,uy),hh=Math.round(w*Math.hypot(vx,vy)/L),det=ux*vy-uy*vx;if(!(L>50)||!(hh>20&&hh<400)||Math.abs(det)<1)return'';
  const[c,x]=lienzo(w,hh),a=vy*w/det,b=-uy*hh/det,e=-vx*w/det,f=ux*hh/det;x.setTransform(a,b,e,f,-(a*ax+e*ay),-(b*ax+f*ay));x.drawImage(bm,0,0);return c.toDataURL('image/jpeg',.82)}
 const exist=f=>norm(f.numero)&&items().find(p=>norm(p.numero)===norm(f.numero));
-const parec=f=>{const n=norm(f.numero);if(exist(f))return;const L=items().filter(activo);return(n.length>2&&n.length<8&&L.find(p=>norm(p.numero).endsWith(n)))||(n&&L.find(p=>mismo(f,p)&&difs(norm(p.numero),n)<3))||(n&&L.find(p=>dif1(norm(p.numero),n)&&(f.dudas.includes('numero')||mismo(f,p))))||(rutC(f.rut).length>6&&L.find(p=>rutC(p.rut)===rutC(f.rut)))||(!n&&L.find(p=>mismo(f,p)))};
+const parec=f=>{const n=norm(f.numero);if(exist(f))return;const L=items().filter(p=>activo(p)&&!f.noes?.includes(p.id));return(n.length>2&&n.length<8&&L.find(p=>norm(p.numero).endsWith(n)))||(n&&L.find(p=>mismo(f,p)&&difs(norm(p.numero),n)<3))||(n&&L.find(p=>dif1(norm(p.numero),n)&&(f.dudas.includes('numero')||mismo(f,p))))||(rutC(f.rut).length>6&&L.find(p=>rutC(p.rut)===rutC(f.rut)))||(!n&&L.find(p=>mismo(f,p)))};
 function accDef(f){const e=exist(f);return e?activo(e)?'entregar':'omitir':'nuevoEnt'}
 function fechaT(f){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(f.fecha);if(!m)return 0;const h=/^(\d\d?):(\d\d)$/.exec(f.hora)||[0,12,0],d=new Date(+m[1],m[2]-1,+m[3],+h[1],+h[2]),t=+d;return d.getMonth()===m[2]-1&&ymd(t)<=ymd(now())&&t>now()-399*DAY?Math.min(t,now()):0}
+/* Pedido pendiente con el que hay que comparar la fila cuando el N° o la persona dejan dudas */
+const noRec=f=>/no\s+(fue\s+)?(recogid|retirad|entregad)/i.test(f.obs);
+const duda=f=>{if(f.acc==='omitir'||f.igual)return;const e=exist(f),o=parec(f);if(o)return o;if(e&&activo(e)&&(noRec(f)||f.dudas.some(d=>['numero','cliente','rut'].includes(d))||f.cliente&&e.cliente&&!mismo(f,e)))return e};
+const etqH=p=>{const u=ETQ.get(p.id);return u?`<img class="tira" src="${u}" alt="Etiqueta del pedido ${esc(p.numero)}">`:u===''?`<p class="note">No hay foto guardada de esta etiqueta. Datos registrados: <b>${esc(p.numero)}</b> · ${esc(p.cliente||'sin nombre')}${fPed(p)?' · pedido del '+fPed(p):''}</p>`:'<p class="note">Buscando la foto de la etiqueta…</p>'};
+const cmpH=(f,i,p)=>`<div class="cmp"><p class="note"><b>Etiqueta del pedido ${esc(p.numero)}</b></p><div data-eq="${esc(p.id)}">${etqH(p)}</div><p style="margin:0"><b>¿La fila del libro y esta etiqueta son el mismo pedido?</b></p><div class="row"><button class="btn p" data-si="${i}">Sí, descontar</button><button class="btn" data-no="${i}">No es el mismo</button></div></div>`;
+async function traeEtq(){const L=[...new Set((rv?.rows||[]).map(duda).filter(Boolean).map(p=>p.id))].filter(id=>!ETQ.has(id));for(const id of L){let u='';try{const r=await api('etiqueta',id);if(r.foto)u='data:image/jpeg;base64,'+r.foto}catch(e){}ETQ.set(id,u);const p=P.get(id);if(p)$$(`[data-eq="${id}"]`).forEach(e=>e.innerHTML=etqH(p))}}
+function esIgual(i,si){const f=rv.rows[i],p=duda(f);if(!p)return;if(si){f.numero=p.numero;f.igual=p.id;f.dudas=f.dudas.filter(d=>!['numero','cliente','rut'].includes(d));f.acc='entregar'}
+ else if(exist(f)){f.acc='omitir';toast('Omitida: ese pedido sigue pendiente. Si es de otro, corrige el N°.')}else(f.noes=f.noes||[]).push(p.id);reRow(i);traeEtq()}
 function problemas(f){const R=[],e=exist(f),o=parec(f);
- if(!norm(f.numero))R.push('Falta el N° de pedido');if(f.rut&&!rutOk(f.rut))R.push('El RUT no calza con su dígito verificador');if(f.recibeRut&&!rutOk(f.recibeRut))R.push('El RUT de quien recibe no calza');
+ if(noRec(f)&&f.acc!=='omitir')R.push('El libro dice que NO fue recogido');if(!norm(f.numero))R.push('Falta el N° de pedido');if(f.acc!=='entregar'&&f.rut&&!rutOk(f.rut))R.push('El RUT no calza con su dígito verificador');if(f.recibeRut&&!rutOk(f.recibeRut))R.push('El RUT de quien recibe no calza');
  if(f.telefono&&!telOk(f.telefono))R.push('El teléfono no tiene 9 dígitos');if(!fechaT(f))R.push(f.fecha?'La fecha no es válida':'Falta la fecha');if(norm(f.numero)&&!nOk(f.numero))R.push('El N° debería tener 8 dígitos después de la C');if(o)R.push('Puede ser el pedido pendiente '+o.numero+(o.cliente?' de '+o.cliente:''));
- if(e&&activo(e)&&f.cliente&&e.cliente&&!mismo(f,e))R.push('En la app ese N° está a nombre de '+e.cliente);
+ if(e&&activo(e)&&!f.igual&&f.cliente&&e.cliente&&!mismo(f,e))R.push('En la app ese N° está a nombre de '+e.cliente);
  if(rep(f))R.push('N° repetido en esta página');if(reten(f))R.push('Receta retenida: falta el RUT de quien recibe');
  if(f.dudas.length)R.push('Letra dudosa en: '+[...new Set(f.dudas)].map(d=>({numero:'N°',cliente:'nombre',rut:'RUT',telefono:'teléfono',fecha:'fecha',recibe:'quien recibe',recibeRut:'RUT de quien recibe',obs:'observaciones'})[d]||d).join(', '));return R}
 const rep=f=>norm(f.numero)&&rv.rows.some(g=>g!==f&&g.acc!=='omitir'&&norm(g.numero)===norm(f.numero));
 const reten=f=>f.acc==='entregar'&&exist(f)?.receta==='Retenida'&&!rutOk(f.recibeRut);
-const bloq=f=>f.acc!=='omitir'&&(!norm(f.numero)||f.rut&&!rutOk(f.rut)||f.recibeRut&&!rutOk(f.recibeRut)||rep(f)||reten(f)||!fechaT(f));
+const bloq=f=>f.acc!=='omitir'&&(!norm(f.numero)||f.acc!=='entregar'&&f.rut&&!rutOk(f.rut)||f.recibeRut&&!rutOk(f.recibeRut)||rep(f)||reten(f)||!fechaT(f));
 const pend=f=>f.acc!=='omitir'&&(bloq(f)||(!f.ok&&problemas(f).length>0));
 function rowH(f,i){const e=exist(f),o=parec(f),D=k=>f.dudas.includes(k)&&!f.ok?' class="dud"':'';
  const L=e?(activo(e)?[['entregar','Descontar del pendiente'],['omitir','Omitir']]:[['omitir','Ya cerrado: omitir']]):[['nuevoEnt','Registrar entregado'],['omitir','Omitir']];if(!L.some(a=>a[0]===f.acc))f.acc=accDef(f);
- const R=problemas(f),nw=!e&&f.acc!=='omitir',inp=(k,l,s,x='')=>`<label>${l}<input data-k="${k}" id="r${i}${s}"${D(k)} value="${esc(f[k])}" autocomplete="off"${x}></label>`;
- return`<div class="rr${pend(f)?' pend':''}${f.acc==='omitir'?' off':''}" data-r="${i}">${f.tira?`<img class="tira" src="${f.tira}" alt="Fila ${i+1} en la foto">`:''}${f.anota?`<p class="note">Anotó: ${esc(f.anota)}</p>`:''}<div class="f2">${inp('numero','N° pedido','n')}<label>Acción<select data-k="acc" id="r${i}a">${L.map(([k,n])=>`<option value="${k}"${k===f.acc?' selected':''}>${n}</option>`).join('')}</select></label>
+ const R=problemas(f),q=duda(f),nw=!e&&f.acc!=='omitir',inp=(k,l,s,x='')=>`<label>${l}<input data-k="${k}" id="r${i}${s}"${D(k)} value="${esc(f[k])}" autocomplete="off"${x}></label>`;
+ return`<div class="rr${pend(f)?' pend':''}${f.acc==='omitir'?' off':''}" data-r="${i}">${f.tira?`<img class="tira" src="${f.tira}" alt="Fila ${i+1} en la foto">`:''}${f.anota?`<p class="note">Anotó: ${esc(f.anota)}</p>`:''}${q?`${cmpH(f,i,q)}<p class="err">${R.map(esc).join('. ')}.</p><details${fechaT(f)?'':' open'}><summary>Corregir los datos leídos</summary>`:''}<div class="f2">${inp('numero','N° pedido','n')}<label>Acción<select data-k="acc" id="r${i}a">${L.map(([k,n])=>`<option value="${k}"${k===f.acc?' selected':''}>${n}</option>`).join('')}</select></label>
  ${f.acc!=='omitir'?`<label>Fecha de entrega<input type="date" data-k="fecha" id="r${i}f"${D('fecha')||(fechaT(f)?'':' class="dud"')} value="${esc(f.fecha)}" max="${ymd(now())}"></label>`:''}${inp('cliente','Cliente','c')}${inp('rut','RUT','r')}${nw?inp('telefono','Teléfono','t',' inputmode="numeric"')+`<label>Estación<select data-k="estacion" id="r${i}e">${opt(SZ,f.estacion)}</select></label><label>Tipo<select data-k="tipo" id="r${i}p"><option value="retiro">Retiro</option><option value="despacho"${f.tipo==='despacho'?' selected':''}>Despacho</option></select></label>`:''}
  ${['entregar','nuevoEnt'].includes(f.acc)?inp('recibe','Recibe','q')+inp('recibeRut','RUT de quien recibe','u'):''}</div>
- ${f.acc!=='omitir'&&R.length?`<p class="${f.ok&&!bloq(f)?'note':'err'}">${R.map(esc).join('. ')}.</p>`:''}${nw&&!o?'<p class="note">No estaba pendiente en la app.</p>':''}${o&&f.acc!=='omitir'?`<button class="btn" data-use="${esc(o.numero)}">Usar N° ${esc(o.numero)}</button>`:''}
- ${f.acc!=='omitir'&&!fechaT(f)?cerca(i).map(x=>`<button class="btn" style="margin-right:8px" data-fec="${x}">Usar ${dm(x)}, como la fila vecina</button>`).join(''):''}${f.acc!=='omitir'&&R.length?`<label class="ck"><input type="checkbox" data-ok id="r${i}k"${f.ok?' checked':''}> Comparé esta fila con la foto y está correcta</label>`:''}</div>`}
-function openRev(){sheet('rev',head('Revisa antes de guardar',rv.rows.length+(rv.rows.length===1?' fila leída.':' filas leídas.')+' Cada fila es una entrega. En rojo, las que debes comparar con la foto.')+(rv.auto?`<p class="note" style="margin-bottom:10px"><b>Ya descontados solos:</b> ${esc(rv.auto.split(' ').join(', '))}</p>`:'')+(rv.nota?`<p class="banner">${esc(rv.nota)}</p>`:'')+`<div class="rv${rv.rows.every(f=>f.tira)?' solo':''}"><div class="pic">${rv.rows.every(f=>f.tira)?'<details><summary>Ver la página completa</summary>':'<div>'}<div class="sc"><img id="pImg" alt="Foto de la página del libro"></div><div class="seg" style="margin-top:6px"><button data-z="-1">Alejar</button><button data-z="1">Acercar</button></div>${rv.rows.every(f=>f.tira)?'</details>':'</div>'}</div><div><div id="rows">${rv.rows.map(rowH).join('')}</div><div class="savebar" id="sbar"></div></div></div>`,true);$('#pImg').src=rv.url;$('#pImg').style.width=rv.z*100+'%';bar()}
+ ${q?'</details>':''}${f.acc!=='omitir'&&R.length&&!q?`<p class="${f.ok&&!bloq(f)?'note':'err'}">${R.map(esc).join('. ')}.</p>`:''}${nw&&!o?'<p class="note">No estaba pendiente en la app.</p>':''}${f.igual&&f.acc!=='omitir'?'<p class="note">Confirmado: es el mismo pedido.</p>':''}${o&&!q&&f.acc!=='omitir'?`<button class="btn" data-use="${esc(o.numero)}">Usar N° ${esc(o.numero)}</button>`:''}
+ ${f.acc!=='omitir'&&!fechaT(f)?cerca(i).map(x=>`<button class="btn" style="margin-right:8px" data-fec="${x}">Usar ${dm(x)}, como la fila vecina</button>`).join(''):''}${f.acc!=='omitir'&&R.length&&!q?`<label class="ck"><input type="checkbox" data-ok id="r${i}k"${f.ok?' checked':''}> Comparé esta fila con la foto y está correcta</label>`:''}</div>`}
+function openRev(){sheet('rev',head('Revisa antes de guardar',rv.rows.length+(rv.rows.length===1?' fila leída.':' filas leídas.')+' Cada fila es una entrega. En rojo, las que debes comparar con la foto.')+(rv.auto?`<p class="note" style="margin-bottom:10px"><b>Ya descontados solos:</b> ${esc(rv.auto.split(' ').join(', '))}</p>`:'')+(rv.nota?`<p class="banner">${esc(rv.nota)}</p>`:'')+`<div class="rv${rv.rows.every(f=>f.tira)?' solo':''}"><div class="pic">${rv.rows.every(f=>f.tira)?'<details><summary>Ver la página completa</summary>':'<div>'}<div class="sc"><img id="pImg" alt="Foto de la página del libro"></div><div class="seg" style="margin-top:6px"><button data-z="-1">Alejar</button><button data-z="1">Acercar</button></div>${rv.rows.every(f=>f.tira)?'</details>':'</div>'}</div><div><div id="rows">${rv.rows.map(rowH).join('')}</div><div class="savebar" id="sbar"></div></div></div>`,true);$('#pImg').src=rv.url;$('#pImg').style.width=rv.z*100+'%';bar();traeEtq()}
 function bar(){const n=rv.rows.filter(f=>f.acc!=='omitir').length,k=rv.rows.filter(pend).length;$('#sbar').innerHTML=`${k?`<p class="err">Falta${k>1?'n':''} ${k} fila${k>1?'s':''} por revisar.</p>`:''}<button class="btn p" data-a="revOk"${k?' disabled':''}>${n?'Guardar '+n+(n===1?' entrega':' entregas'):'Nada nuevo: cerrar página'}</button>`}
 function reRow(i){const el=$(`[data-r="${i}"]`);if(el)el.outerHTML=rowH(rv.rows[i],i);bar()}
 /* Lámina para aprender las letras: el N° y la fecha tal como se escribieron, junto al valor correcto. Sin nombres ni RUT */
 async function lamina(V){const R=V.filter(f=>f.tira&&f.acc!=='omitir');if(!R.length)return'';const A=90,[c,x]=lienzo(1010,A*R.length);x.font='600 30px sans-serif';x.textBaseline='middle';
  for(const[i,f]of R.entries()){const m=new Image;m.src=f.tira;await m.decode();const s=m.width*.42;x.drawImage(m,0,0,s,m.height,0,i*A+2,540,A-4);x.fillStyle=norm(f.leido.numero)!==norm(f.numero)?'#c00':'#000';x.fillText(f.numero+'  '+(f.fecha?dm(f.fecha):'')+'  '+(f.anota||'?'),556,i*A+A/2)}
  return c.toDataURL('image/jpeg',.8).split(',')[1]}
+/* Si retiró otra persona, queda anotada como quien recibe */
+const quien=f=>{const e=exist(f),x=!f.recibe&&f.cliente&&!mismo(f,e);return{recibe:x?f.cliente:f.recibe,recibeRut:f.recibeRut||(x&&rutOk(f.rut)?f.rut:'')}};
 async function saveRev(){if(!rv||busy||rv.rows.some(pend))return;const V=rv.rows.filter(f=>f.acc!=='omitir'),ap={filas:V.map(f=>({anota:f.anota,numero:[norm(f.leido.numero),norm(f.numero)],fecha:[f.leido.fecha,f.fecha],rut:[f.leido.rut,f.rut],cliente:[f.leido.cliente,f.cliente]}))};try{ap.muestra=await lamina(V)}catch(e){}if(!rv||busy)return;const id=rv.id,N=rv.rows.filter(f=>f.acc==='nuevo'||f.acc==='nuevoEnt'),E=rv.rows.filter(f=>f.acc==='entregar');let n=0,dup=0;
- if(E.length){const r=await hacer(()=>api('lote',E.map(f=>({id:exist(f).id,tipo:'entregar',d:{libro:true,recibe:f.recibe,recibeRut:f.recibeRut,cuando:fechaT(f),sinHora:!f.hora}}))));if(!r)return;n+=E.length;E.forEach(f=>f.acc='omitir')}
+ if(E.length){const r=await hacer(()=>api('lote',E.map(f=>({id:exist(f).id,tipo:'entregar',d:{libro:true,...quien(f),cuando:fechaT(f),sinHora:!f.hora}}))));if(!r)return;n+=E.length;E.forEach(f=>f.acc='omitir')}
  if(N.length){const r=await hacer(()=>api('crear',N.map(f=>({numero:f.numero,cliente:f.cliente,rut:f.rut,telefono:f.telefono,courier:f.courier,bultos:f.bultos,tipo:f.tipo||'retiro',estacion:f.estacion,obs:f.obs,creado:fechaT(f),origen:'libro',entregado:f.acc==='nuevoEnt',recibe:f.recibe,recibeRut:f.recibeRut}))));if(!r)return rv&&openRev();n+=r.pedidos.length;dup=r.duplicados.length}
  await cerrarLec(id,false,'',ap);close();toast(n+(n===1?' entrega guardada':' entregas guardadas')+(dup?` · ${dup} ya existían`:''))}
 
@@ -539,6 +578,7 @@ $('#sheet').addEventListener('click',e=>{const g=s=>e.target.closest(s);let b;
  if(b=g('[data-rev]'))return abrirLec(b.dataset.rev);
  if(b=g('[data-desc]')){const i=b.dataset.desc;if(armed!==i){armed=i;return toast('Toca de nuevo para descartar la foto')}cerrarLec(i,true,'Foto descartada').then(r=>r&&openLec());return}
  if(b=g('[data-z]')){rv.z=Math.min(4,Math.max(1,rv.z+.5*b.dataset.z));$('#pImg').style.width=rv.z*100+'%';return}
+ if(b=g('[data-si]'))return esIgual(+b.dataset.si,1);if(b=g('[data-no]'))return esIgual(+b.dataset.no,0);
  if(b=g('[data-use]')){const i=+b.closest('[data-r]').dataset.r,f=rv.rows[i];f.numero=b.dataset.use;f.dudas=f.dudas.filter(d=>d!=='numero');f.acc=accDef(f);reRow(i);return}
  if(b=g('[data-q] button')){const w=b.parentElement,v=b.dataset.v==='1';tmp.m[w.dataset.q]=v;w.children[0].className=v?'y':'';w.children[1].className=v?'':'n';const n=Object.keys(tmp.m).length;$('#aGo').disabled=false;$('#aGo').textContent='Cerrar arqueo · '+n+' revisado'+(n>1?'s':'');return}
  if(b=g('[data-l]')){const l=b.dataset.l;if(l==='all'){$$('[data-sel]').forEach(x=>x.checked=true);loteBar()}if(l==='go')loteGo();if(l==='arq')arqGo();if(l==='cfg')cfgGo();if(l==='scan'){const s=loteSel();scan(x=>{openLote(s);marca(x)},'Escanear para el lote')}return}
@@ -546,7 +586,7 @@ $('#sheet').addEventListener('click',e=>{const g=s=>e.target.closest(s);let b;
 $('#sheet').addEventListener('input',e=>{if(e.target.id==='f_bus'){clearTimeout(fT);fT=setTimeout(buscaFalt,450)}});
 $('#sheet').addEventListener('keydown',e=>{if(e.target.id==='f_bus'&&e.key==='Enter'){e.preventDefault();clearTimeout(fT);buscaFalt(true)}});
 $('#sheet').addEventListener('change',e=>{const t=e.target;if(t.id==='f_p')drawFalt();if(t.id==='f_direccion'&&t.value.trim())$('#f_tipo').value='despacho';if(t.matches('[data-sel]'))return loteBar();if(!rv)return;const r=t.closest('[data-r]');if(!r)return;const i=+r.dataset.r,f=rv.rows[i];
- if(t.matches('[data-ok]'))f.ok=t.checked;else if(t.dataset.k){f[t.dataset.k]=t.value.trim();if(t.dataset.k!=='acc')f.dudas=f.dudas.filter(d=>d!==t.dataset.k);if(t.dataset.k==='numero')f.acc=accDef(f)}
+ if(t.matches('[data-ok]'))f.ok=t.checked;else if(t.dataset.k){f[t.dataset.k]=t.value.trim();if(t.dataset.k==='numero')f.igual=0;if(t.dataset.k!=='acc')f.dudas=f.dudas.filter(d=>d!==t.dataset.k);if(t.dataset.k==='numero')f.acc=accDef(f)}
  if(t.dataset.k==='numero'||t.dataset.k==='acc')rv.rows.forEach((x,j)=>{if(j!==i)$(`[data-r="${j}"]`)?.classList.toggle('pend',pend(x))});
  setTimeout(()=>{if(!rv)return;const el=document.activeElement,id=el?.id,own=$(`[data-r="${i}"]`)?.contains(el);reRow(i);if(own&&id)document.getElementById(id)?.focus()},0)});
 $('#sheet').addEventListener('keydown',e=>{if(e.target.id==='lScan'&&e.key==='Enter'){e.preventDefault();marca(e.target.value);e.target.value=''}});
