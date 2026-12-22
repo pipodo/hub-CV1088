@@ -188,7 +188,8 @@ function alerta(p){
  if(p.tipo==='despacho')return hub>=a.despacho?'Despacho atrasado':'';
  return hub>=a.devolver?'Plazo cumplido: devolver al origen':hub>=a.retiro?'Cliente no retira: contactar':'';
 }
-function waLink(p){let d=String(p.telefono||'').replace(/\D/g,'');if(d.length===8)d='569'+d;else if(d.length===9)d='56'+d;if(d.length!==11)return'';return'https://wa.me/'+d+'?text='+encodeURIComponent(`Hola ${p.cliente||''}, le escribimos de ${A.firma}. ${conP(p)?`Le contactamos por su pedido N° ${p.numero}, que llegó con un producto faltante.`:''}`+(conP(p)?'':`Su pedido N° ${p.numero} está listo para retiro. Por favor traiga su carnet${p.receta==='Retenida'?' y la receta física':''}. ¡Lo esperamos!`))}
+const DIRWA='Av Chicureo 2300, local 10-11';
+function waLink(p){let d=String(p.telefono||'').replace(/\D/g,'');if(d.length===8)d='569'+d;else if(d.length===9)d='56'+d;if(d.length!==11)return'';return'https://wa.me/'+d+'?text='+encodeURIComponent(`Hola ${p.cliente||''}, le escribimos de ${A.firma}. ${conP(p)?`Le contactamos por su pedido N° ${p.numero}, que llegó con un producto faltante.`:''}`+(conP(p)?'':`Su pedido N° ${p.numero} está listo para retiro en ${DIRWA}. Para retirarlo, muestre el código QR y/o el número de pedido que le enviamos por correo${p.receta==='Retenida'?', y traiga la receta física':''}. ¡Lo esperamos!`))}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3800)}
 function banner(m){$('#banner').hidden=!m;$('#banner').textContent=m||''}
 
